@@ -6,8 +6,8 @@
 
 | 標記 | 意思 | 筆數 |
 |---|---|---|
-| 全 | 讀過全文 | 1 |
-| 摘 | 讀過摘要、節錄或公開可見的部分 | 125 |
+| 全 | 讀過全文 | 3 |
+| 摘 | 讀過摘要、節錄或公開可見的部分 | 123 |
 | 書 | 書目已核對，內容依一般教科書知識 | 22 |
 | 典 | 經典著作，書目與內容依教科書知識，沒有逐一核對原書 | 15 |
 | ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 30 |
@@ -34,7 +34,7 @@
 - 黃嘉雄（2010）。*應徵者面談焦慮在甄選面談中的角色：探討面試官行為和特性的調節效果*〔博士論文，國立政治大學〕。〔摘〕
 - ◆Brooks, A. W. (2014). Get excited: Reappraising pre-performance anxiety as excitement. *Journal of Experimental Psychology: General, 143*(3), 1144–1158. <https://doi.org/10.1037/a0035325>〔摘〕
 - ◆McCarthy, J., & Goffin, R. (2004). Measuring job interview anxiety: Beyond weak knees and sweaty palms. *Personnel Psychology, 57*(3), 607–637. <https://doi.org/10.1111/j.1744-6570.2004.00002.x>〔摘〕
-- Peck, J. A., & Levashina, J. (2017). Impression management and interview and job performance ratings: A meta-analysis of research design with tactics in mind. *Frontiers in Psychology, 8*, 201. <https://doi.org/10.3389/fpsyg.2017.00201>〔摘〕
+- Peck, J. A., & Levashina, J. (2017). Impression management and interview and job performance ratings: A meta-analysis of research design with tactics in mind. *Frontiers in Psychology, 8*, 201. <https://doi.org/10.3389/fpsyg.2017.00201>〔全〕
 - Petruzziello, G., Chiesa, R., Guglielmi, D., & Mariani, M. G. (2021). The role of feedback on interview self-efficacy and outcome expectations. *International Journal of Selection and Assessment, 29*(3–4), 367–377. <https://doi.org/10.1111/ijsa.12334>〔摘〕
 - Powell, D. M., Stanley, D. J., & Brown, K. N. (2018). Meta-analysis of the relation between interview anxiety and interview performance. *Canadian Journal of Behavioural Science, 50*(4), 195–207. <https://doi.org/10.1037/cbs0000108>〔摘〕
 - Poynter, M., & Smith Pasqualini, M. (2025). Getting excited about public speaking: A replication. *Psychology of Language and Communication*, 254–265. <https://doi.org/10.58734/plc-2025-0011>〔摘〕
@@ -74,7 +74,7 @@
 - Hunicke, R. (2005). The case for dynamic difficulty adjustment in games. In *Proceedings of ACE 2005* (pp. 429–433). ACM. <https://doi.org/10.1145/1178477.1178573>〔目〕
 - Inoue, K., Hara, K., Lala, D., Yamamoto, K., Nakamura, S., Takanashi, K., & Kawahara, T. (2020). Job interviewer android with elaborate follow-up question generation. In *Proceedings of ICMI 2020* (pp. 324–332). ACM. <https://doi.org/10.1145/3382507.3418839>〔摘〕
 - Park, J. S., O'Brien, J. C., Cai, C. J., Morris, M. R., Liang, P., & Bernstein, M. S. (2023). Generative agents: Interactive simulacra of human behavior. In *Proceedings of UIST 2023* (pp. 1–22). ACM. <https://doi.org/10.1145/3586183.3606763>〔摘〕
-- Su, M.-H., Wu, C.-H., Huang, K.-Y., Hong, Q.-B., & Huang, H.-H. (2018). Follow-up question generation using pattern-based seq2seq with a small corpus for interview coaching. In *Interspeech 2018* (pp. 1006–1010).〔成功大學資訊工程〕 <https://doi.org/10.21437/Interspeech.2018-1007>〔摘〕
+- Su, M.-H., Wu, C.-H., Huang, K.-Y., Hong, Q.-B., & Huang, H.-H. (2018). Follow-up question generation using pattern-based seq2seq with a small corpus for interview coaching. In *Interspeech 2018* (pp. 1006–1010).〔成功大學資訊工程〕 <https://doi.org/10.21437/Interspeech.2018-1007>〔全〕
 - Su, M.-H., Wu, C.-H., & Chang, Y. (2019). Follow-up question generation using neural tensor network-based domain ontology population in an interview coaching system. In *Interspeech 2019* (pp. 4185–4189).〔成功大學資訊工程〕 <https://doi.org/10.21437/Interspeech.2019-1300>〔目〕
 - *A career interview dialogue system using large language model-based dynamic slot generation* (2025). In *Proceedings of COLING 2025*. <https://aclanthology.org/2025.coling-main.106.pdf>〔摘〕
 - Warpefelt, H., & Verhagen, H. (2017). A model of non-player character believability. *Journal of Gaming & Virtual Worlds, 9*(1), 39–53. <https://doi.org/10.1386/jgvw.9.1.39_1>〔摘〕
