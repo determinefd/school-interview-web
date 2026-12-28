@@ -1,6 +1,11 @@
 // 網頁版轉接：把手機 App 的功能換成瀏覽器內建功能。
 // 金鑰只放在這個分頁（sessionStorage），直接傳給使用者選的 AI 服務。這個網站沒有後端，收不到金鑰。
 "use strict";
+// 防止別的網站把這一頁嵌進去騙人點按。GitHub Pages 不能設定防嵌入標頭，所以在這裡擋
+if(window.top!==window.self){
+  const a=document.createElement("a");a.href="https://determinefd.github.io/school-interview-web/";a.target="_blank";a.rel="noopener";a.textContent="為了安全，請直接開啟校務口試室";
+  document.body.replaceChildren(a);window.stop();throw new Error("framed");
+}
 (function(){
   const send=m=>window.onNative&&window.onNative(m);
   const later=m=>setTimeout(()=>send(m),0);
