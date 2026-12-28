@@ -72,5 +72,8 @@ summary{cursor:pointer}
 .next{border:2.5px solid var(--seal);border-radius:7px;padding:12px 14px;margin:14px 0;background:var(--card)}.next b{color:var(--seal)}.next p{font-size:17px}.next p.mute{font-size:14px}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:18px 0 4px}
 .tab{flex:1;min-height:48px;color:var(--mute)}.tab[aria-pressed=true]{color:var(--main);font-weight:700;box-shadow:inset 0 -3px var(--main)}
+.score{display:flex;align-items:center;gap:16px}.score>b{font-size:52px;line-height:1.1;color:var(--main);font-variant-numeric:tabular-nums}.score .no,.verdict .no{color:var(--seal)}.score span b,.score span span{display:block}
+.verdict{font-size:18px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.verdict b{color:var(--main)}
+.item[aria-pressed=true]{border-color:var(--main);background:var(--soft)}
 .dlg{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}.dlg .card{width:100%;max-width:440px;margin:0}
 .dlg input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:48px}

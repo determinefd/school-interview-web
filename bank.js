@@ -4,7 +4,7 @@
 window.CATS = {
   intro: "自我介紹與動機", exp: "經歷深挖", doc: "公文與文書", money: "經費核銷與採購",
   proj: "計畫管理", event: "活動與會議", comm: "溝通與服務", crisis: "突發情境",
-  ethic: "個資與倫理", tool: "數位工具", press: "壓力質疑", illegal: "不當提問應對", close: "收尾與反問", resume: "履歷專屬", culture: "組織文化", lead: "領導風格", att: "工作態度", thesis: "學經歷與論文", rel: "人際與獨立作業", team: "團隊合作", univ: "大學校務", acad: "教務與招生", stu: "學務與輔導", intl: "國際事務", res: "研究計畫支援", hr: "人事與工讀", gen: "總務與空間", k12: "中小學校務", eng: "英文面試"
+  ethic: "個資與倫理", tool: "數位工具", press: "壓力質疑", illegal: "不當提問應對", close: "收尾與反問", resume: "履歷專屬", culture: "組織文化", lead: "領導風格", att: "工作態度", thesis: "學經歷與論文", rel: "人際與獨立作業", team: "團隊合作", univ: "大學校務", acad: "教務與招生", stu: "學務與輔導", intl: "國際事務", res: "研究計畫支援", hr: "人事與工讀", gen: "總務與空間", k12: "中小學校務", eng: "英文面試", life: "怪題與私人問題", stress: "工作壓力", office: "Office 實務"
 };
 window.BANK = [
 // ── 自我介紹與動機
