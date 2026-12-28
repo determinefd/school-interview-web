@@ -66,11 +66,23 @@
   const reply=(id,f)=>{Promise.resolve().then(f).then(t=>send({type:"ai",id,ok:true,text:t}),e=>send({type:"ai",id,ok:false,text:e instanceof Fail?e.message:"這個動作沒有完成，請再試一次"}));};
   // ── 履歷：純文字直接讀；PDF 和照片交給使用者自己的 AI
   let file=null;
-  function pick(){return new Promise((res,rej)=>{const i=document.createElement("input");i.type="file";i.accept=".txt,.md,.pdf,image/jpeg,image/png,image/webp";
+  // Word（.docx）是壓縮檔，直接在瀏覽器裡解開讀文字，不會傳出去
+  async function docx(f){const b=new Uint8Array(await f.arrayBuffer()),v=new DataView(b.buffer),D=new TextDecoder();let e=-1;
+    for(let i=b.length-22;i>=0&&i>b.length-66000;i--)if(v.getUint32(i,true)===0x06054b50){e=i;break;}
+    if(e<0)throw new Error("zip");let p=v.getUint32(e+16,true);
+    for(let n=v.getUint16(e+10,true);n>0;n--){if(v.getUint32(p,true)!==0x02014b50)throw new Error("zip");const m=v.getUint16(p+10,true),c=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),o=v.getUint32(p+42,true);
+      if(D.decode(b.subarray(p+46,p+46+nl))==="word/document.xml"){const s=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true),raw=b.subarray(s,s+c);let x;
+        if(m===0)x=D.decode(raw);else{if(!window.DecompressionStream)throw new Fail("這個瀏覽器太舊，讀不了 Word，請直接貼上文字");
+          const r=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(),d=new TextDecoder();let size=0;x="";for(;;){const q=await r.read();if(q.done)break;size+=q.value.length;if(size>2e7)throw new Fail("這份 Word 太大");x+=d.decode(q.value,{stream:true});}}
+        const doc=new DOMParser().parseFromString(x,"application/xml");return [...doc.getElementsByTagName("w:p")].filter(q=>!q.getElementsByTagName("w:p").length).map(q=>[...q.getElementsByTagName("*")].map(k=>k.nodeName==="w:t"?k.textContent:k.nodeName==="w:tab"?" ":k.nodeName==="w:br"?"\n":"").join("")).join("\n").trim();}
+      p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);}
+    throw new Error("zip");}
+  function pick(){return new Promise((res,rej)=>{const i=document.createElement("input");i.type="file";i.accept=".docx,.txt,.md,.pdf,image/jpeg,image/png,image/webp";
     i.oncancel=()=>rej(new Fail("沒有選擇檔案"));
     i.onchange=async()=>{const f=i.files[0];if(!f)return rej(new Fail("沒有選擇檔案"));if(f.size>8e6)return rej(new Fail("檔案太大，請小於 8 MB"));
       if(/\.(txt|md)$/i.test(f.name)||f.type==="text/plain")return res(JSON.stringify({text:await f.text()}));
-      if(!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type))return rej(new Fail("網頁版可讀 PDF、照片和純文字。Word 請另存成 PDF，或直接貼上文字"));
+      if(/\.docx$/i.test(f.name)){try{const t=await docx(f);return t?res(JSON.stringify({text:t})):rej(new Fail("這份 Word 讀不到文字"));}catch(e){return rej(e instanceof Fail?e:new Fail("這份 Word 打不開，請另存新檔再試，或直接貼上文字"));}}
+      if(!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type))return rej(new Fail("可讀 Word（.docx）、PDF、照片和純文字。舊的 .doc 請另存成 .docx"));
       const r=new FileReader();r.onload=()=>{file={mime:f.type,b64:String(r.result).split(",")[1]};res(JSON.stringify({mime:f.type}));};r.onerror=()=>rej(new Fail("檔案讀取失敗"));r.readAsDataURL(f);};
     i.click();});}
   function readFile(p,model,prompt){const f=file;file=null;if(!f)throw new Fail("請重新選擇檔案");const pdf=f.mime==="application/pdf",url="data:"+f.mime+";base64,"+f.b64;let c;
@@ -79,17 +91,24 @@
     return chat(p,model,"依使用者指示整理檔案。",[{role:"user",content:c}],4096);}
   // ── 朗讀：瀏覽器內建語音
   const synth=window.speechSynthesis;let turn=0,keep=null,warned=false;
-  const voices=en=>(synth?synth.getVoices():[]).filter(v=>en?/^en[-_]US/i.test(v.lang):/^(zh|cmn)[-_](TW|Hant)/i.test(v.lang));
+  const voices=en=>{const L=synth?synth.getVoices():[],f=r=>L.filter(v=>r.test(v.lang)),a=f(en?/^en[-_]US/i:/^(zh|cmn)[-_](TW|Hant)/i);return a.length?a:f(en?/^en/i:/^(zh|cmn)(?!.*HK)/i);};   // 沒有台灣中文就用其他中文，不用粵語
   if(synth)synth.getVoices();
   // iPhone 要在第一次點按時先啟用朗讀，之後才能自動念題目
   if(synth)document.addEventListener("click",()=>{if(!synth.speaking&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(" ");u.volume=0;synth.speak(u);}},{once:true,capture:true});
-  function speak(id,text,pitch,rate,who,en){const my=++turn,done=()=>{if(my===turn)send({type:"ttsDone",id});};
-    if(!synth||!window.SpeechSynthesisUtterance){if(!warned){warned=true;say("這個瀏覽器不能朗讀，請看文字作答");}return setTimeout(done,0);}
-    synth.cancel();const vs=voices(en===true),parts=text.match(en===true?/[^.!?\n]+[.!?\n”]*/g:/[^。！？\n]+[。！？\n]*/g)||[text];let i=0;   // 分句念，避免部分瀏覽器念長句會中斷
-    const next=()=>{if(my!==turn)return;if(i>=parts.length)return done();const u=keep=new SpeechSynthesisUtterance(parts[i++]);u.lang=en===true?"en-US":"zh-TW";if(vs.length)u.voice=vs[Math.abs(who)%vs.length];
-      u.pitch=Math.max(.5,Math.min(2,pitch));u.rate=Math.max(.6,Math.min(1.8,rate));let over=false,t=setTimeout(()=>{if(over||my!==turn)return;over=true;synth.cancel();if(!warned){warned=true;say("這個瀏覽器沒有念出聲音，請看文字作答");}done();},5000);
+  // 有些瀏覽器在 cancel 之後馬上 speak 會沒聲音，所以隔一下再念；沒開始念就換預設聲音重試一次
+  function speak(id,text,pitch,rate,who,en){const my=++turn,done=()=>{if(my===turn)send({type:"ttsDone",id});};en=en===true;
+    if(!synth||!window.SpeechSynthesisUtterance){if(!warned){warned=true;say("這個瀏覽器不能朗讀，請用 Chrome 或 Safari 打開，或看文字作答");}return setTimeout(done,0);}
+    const busy=synth.speaking||synth.pending;synth.cancel();const parts=text.match(en?/[^.!?\n]+[.!?\n”]*/g:/[^。！？\n]+[。！？\n]*/g)||[text];let i=0;   // 分句念，避免部分瀏覽器念長句會中斷
+    const say1=(part,again)=>{if(my!==turn)return;const vs=voices(en),u=keep=new SpeechSynthesisUtterance(part);u.lang=en?"en-US":"zh-TW";if(vs.length&&!again){u.voice=vs[Math.abs(who)%vs.length];u.lang=u.voice.lang.replace("_","-");}
+      u.pitch=again?1:Math.max(.5,Math.min(2,pitch));u.rate=again?1:Math.max(.6,Math.min(1.8,rate));let over=false,t;
+      const fail=()=>{if(over||my!==turn)return;over=true;clearTimeout(t);if(!again){synth.cancel();return setTimeout(()=>say1(part,true),150);}
+        synth.cancel();if(!warned){warned=true;say("這個瀏覽器沒有念出聲音。請到首頁按「試聽聲音」看怎麼處理");}done();};
+      t=setTimeout(fail,again?5000:3000);
       u.onstart=()=>{clearTimeout(t);t=setTimeout(()=>{if(!over&&my===turn){over=true;synth.cancel();done();}},6000+u.text.length*700);};
-      u.onend=()=>{clearTimeout(t);if(!over){over=true;next();}};u.onerror=e=>{clearTimeout(t);if(over||my!==turn)return;over=true;if(e.error==="canceled"||e.error==="interrupted")return;done();};synth.speak(u);};next();}
+      u.onend=()=>{clearTimeout(t);if(!over){over=true;next();}};u.onerror=fail;
+      if(synth.paused)synth.resume();synth.speak(u);};
+    const next=()=>{if(my!==turn)return;i>=parts.length?done():say1(parts[i++],false);};
+    busy?setTimeout(next,120):next();}
   // ── 聽寫：瀏覽器內建語音辨識
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
   const NOVOICE="這個瀏覽器不能語音輸入。請點文字框打字，或用鍵盤上的麥克風";
@@ -112,5 +131,5 @@
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
     speak,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.9.1 網頁版"};
+    version:()=>"1.10 網頁版"};
 })();

@@ -90,6 +90,17 @@ window.BANK3 = [
 ["att","","如果請以前的同事說你一個缺點，他會說什麼？",["挑一個他真的提過的","不要抱怨同事","說你聽完做了什麼改變"],["他說得對嗎？","你當時的反應是什麼？"],"If I asked a former co-worker to name one weakness of yours, what would they say?"],
 ["press","","你剛才的回答有點像在找理由，你自己覺得呢？",["先承認對方的感受","說明當時為什麼那樣判斷","最後說現在會怎麼做"],["所以是你的問題，還是別人的問題？","同樣的事再來一次，你會怎麼做？"],"Your answer sounded a little like an excuse. What do you think?"],
 ["press","","你說的這個缺點，正好是這份工作最需要的能力，那我為什麼要用你？",["不否認缺點","說目前補到什麼程度","給一個能查證的例子"],["那段補強期間，誰來幫你收尾？","你要多久才能獨立作業？"],"The weakness you mentioned is exactly what this job needs. So why should we hire you?"],
+// ── 1.10 網友與校方常見題型改寫
+["att","r","在你心裡，行政助理到底是做什麼的？",["說出三類工作：文書、經費、協調","點出容易被忽略的部分，例如追期限","連到自己做過的事"],["那雜事你也做嗎？","你覺得最沒有成就感的是哪一塊？"],"In your mind, what does an administrative assistant really do?"],
+["att","r","活動當天要搬桌椅、發便當，你能接受嗎？",["直接說可不可以","說明會先確認人力和動線","有身體限制就平和說明，提出替代做法"],["那你的本業做不完怎麼辦？","老師說這是你份內的事，你怎麼回？"],"On event days, you may need to move tables and hand out lunch boxes. Is that okay with you?"],
+["rel","r","有老師當著學生的面對你大小聲，你怎麼處理？",["先穩住場面，不在學生面前爭執","處理完事情再私下談","需要時讓主管知道並留紀錄"],["如果他之後還是這樣呢？","你會不會因此拖他的件？"],"A teacher raises their voice at you in front of students. What do you do?"],
+["att","r","你未來一年、三年、五年的計畫是什麼？",["一年先把業務做熟","三年談能多承擔什麼","不確定的部分誠實說"],["所以三年後你會離開？","計畫沒有經費了怎麼辦？"],"What are your plans for the next one, three, and five years?"],
+["press","r","如果問很了解你的人，為什麼不該錄取你，他會說什麼？",["講一個真的弱點","說它不影響哪些工作","說你怎麼補"],["那他說得對，我為什麼還要用你？","你跟他談過這件事嗎？"],"If I asked someone who knows you well why I should not hire you, what would they say?"],
+["rel","r","說一次你做了不受歡迎的決定。",["說明為什麼必須那樣做","講你怎麼告訴大家","說結果和學到的事"],["有人因此跟你翻臉嗎？","重來一次你會改什麼？"],"Tell me about a time you had to make a decision that was not popular."],
+["att","r","你有沒有說服過主管採用你的新做法？怎麼說服的？",["先說原本的問題","用小範圍試做或數字說服","說主管的反應和結果"],["他拒絕的話你會怎麼做？","這是你自己的點子嗎？"],"Have you ever persuaded a manager to try your idea? How did you do it?"],
+["att","r","請假的時候，你的工作怎麼交給代理人？",["有一份隨時更新的待辦和期限","先說清楚哪些能等、哪些不能","回來後確認並道謝"],["代理人做錯了算誰的？","緊急時會不會接電話？"],"When you take leave, how do you hand your work to your deputy?"],
+["rel","r","前輩教你的時候很不耐煩，你還有不懂的，怎麼辦？",["先自己查過並整理問題","一次問完，不要零碎地問","記下來，不重複問同一件事"],["他說你怎麼連這個都不會呢？","問了還是不懂呢？"],"A senior colleague is impatient when teaching you, but you still have questions. What do you do?"],
+["press","r","你換工作有點頻繁，我怎麼知道你不會很快又走？",["照實說原因，不怪前公司","說這份工作哪裡不同","給一個你做得久的例子"],["那次真的不是你的問題嗎？","我們明年不一定有經費喔。"],"You have changed jobs quite often. How do I know you will not leave soon?"],
 ];
 (function(){const NOTE={"1":"這是私人問題。可以一句話帶過，也可以不回答，或反問「您是想了解我能不能配合加班嗎」，再把話題帶回工作。","2":"這題多半跟工作無關。《就業服務法》第 5 條規定，雇主不能違反你的意思，要你提供不是就業所需的隱私資料，也不能用星座、血型、婚姻等理由歧視求職人。你可以平和地說「這部分屬於我的隱私」，再回到工作。"};
  window.BANK3_Q=BANK3.map((a,i)=>{const t=a[1].split(" "),pv=t.includes("2")?2:t.includes("1")?1:0;
