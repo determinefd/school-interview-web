@@ -41,6 +41,7 @@
       if(s===400)throw new Fail("AI 服務不接受這個請求，請檢查金鑰或換一個模型");
       if(s===401||s===403)throw new Fail("金鑰無效或沒有權限");
       if(s===404)throw new Fail("找不到這個模型，請到設定換一個");
+      if(p==="mine"&&s===429){const e=await r.json().catch(()=>({}));throw new Fail(e.error==="daily limit"?"今天的雲端額度用完了":"雲端太忙，請過一分鐘再試");}
       if(s===402||s===429)throw new Fail("AI 用量或額度已達上限，請稍後再試");
       if(s>=500)throw new Fail("AI 服務暫時忙碌（"+s+"）");
       if(!r.ok)throw new Fail("AI 連線失敗（"+s+"）");
@@ -127,10 +128,11 @@
   window.Native={
     hasKey:p=>!!getKey(p),askKey:keyDialog,clearKey:p=>setKey(p,""),
     callAI:(id,p,m,sys,msgs,max)=>reply(id,()=>chat(p,m,sys,JSON.parse(msgs),max)),
+    quota:id=>reply(id,async()=>JSON.stringify(await http("mine",M+"/usage"))),
     listModels:(id,p)=>reply(id,async()=>JSON.stringify(await models(p))),
     openJob:id=>reply(id,()=>{throw new Fail("網頁版不能自動讀網址，請把公告內容貼到下面的「職缺說明」");}),
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
     speak,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.11 網頁版"};
+    version:()=>"1.12 網頁版"};
 })();

@@ -4,7 +4,7 @@ const N=window.Native||null;           // Android 原生橋接
 // ── 儲存（只在手機本機）
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){toast("儲存空間不足，這筆沒有存到");return false;}}};
-const DEF={date:"",eng:"rand",odd:"some",introT:"rand",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:5,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
+const DEF={date:"",minePct:100,eng:"rand",odd:"some",introT:"rand",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:5,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
 let S=Object.assign({},DEF,store.get("settings",{}));
 // 1.5 起預設隨機面試官。舊設定只改這一次，之後照使用者選的
 if(!S.v15){S.v15=1;if(S.persona!=="panel")S.persona="rand";store.set("settings",S);}
@@ -43,10 +43,25 @@ function native(fn,...a){return new Promise((res,rej)=>{if(!N)return rej(new Err
 const prov=()=>S.provider==="azure"?"azure:"+S.azRes.trim().toLowerCase():S.provider;
 if(!S.models.mine)S.models={...S.models,mine:"gemma-4"};   // 私人雲端的模型由伺服器決定
 const hasKey=()=>!!(N&&N.hasKey(S.provider));
-const aiReady=()=>hasKey()&&!!S.models[S.provider]&&(S.provider!=="azure"||!!S.azRes.trim());
+// ── 私人雲端的額度：即時顯示，上限由使用者自己設，用完就提醒換自己的金鑰
+const PER=250;   // 一場 5 題加講評大約用掉的額度。實測 10 次對話加講評是 203，抓寬一點
+let QT=null,qtBusy=false,qtErr="";
+const mineLimit=()=>QT?Math.round(QT.cap*(S.minePct||100)/100):0;
+const mineLeft=()=>QT?Math.max(0,Math.min(QT.left,mineLimit()-QT.used)):null;
+const mineOut=()=>S.provider==="mine"&&store.get("mineOut","")===new Date().toISOString().slice(0,10);   // 額度依世界時間換日，台灣是早上 8 點
+const games=n=>n<PER*.6?"不到 1 場":"約 "+Math.max(1,Math.round(n/PER))+" 場";
+async function refreshQuota(){if(S.provider!=="mine"||!hasKey()||!N.quota||qtBusy)return;qtBusy=true;try{const q=JSON.parse(await native("quota"));if(q&&typeof q.left==="number"){QT=q;qtErr="";if(mineLeft()>PER)store.set("mineOut","");}}catch(e){QT=null;qtErr=e.message||"讀取失敗";}qtBusy=false;
+  const e=$("qt");if(e)e.replaceWith(quotaBar());const c=$("qi");if(c)c.textContent=quotaLine();}
+const quotaLine=()=>QT&&!mineOut()?`雲端額度剩 ${Math.round(mineLeft()/Math.max(1,mineLimit())*100)}%`:mineOut()?"雲端額度用完，改用內建追問":"";
+function quotaBar(){const box=h("div",{id:"qt",cls:"card"});if(!QT)return box.append(h("p",{cls:"mute"},qtErr?"讀不到今天的額度："+qtErr:"正在讀取今天的額度……"),qtErr?btn("再讀一次",()=>{qtErr="";const e=$("qt");if(e)e.replaceWith(quotaBar());refreshQuota();},"btn sub"):""),box;const L=mineLimit(),l=mineLeft(),b=h("b",{});b.style.width=Math.min(100,(1-l/Math.max(1,L))*100)+"%";
+  box.append(h("b",{},l?`今天還能練${games(l)}`:"今天的額度用完了"),h("div",{cls:"bar"},"已用",h("i",{},b),Math.round((1-l/Math.max(1,L))*100)+"%"),h("p",{cls:"mute"},"每天早上 8 點恢復。場數是估計，題數多或回答長會用得快一點。"));return box;}
+const swapCard=()=>h("div",{cls:"card"},h("b",{},"今天的雲端額度用完了"),h("p",{},"還想用 AI 繼續練，可以換成你自己的 API 金鑰。Gemini 有免費額度，但免費版的內容會被 Google 拿去改進產品。"),btn("換成自己的金鑰",()=>{S.provider="gemini";save();go("set");}),(S.minePct||100)<100&&QT&&QT.left>PER*.5&&btn("提高我設的上限",()=>go("set"),"btn sub"),h("p",{cls:"mute"},"不換也能練：會改用內建追問，明天早上 8 點自動恢復 AI。"));
+const aiReady=()=>!mineOut()&&hasKey()&&!!S.models[S.provider]&&(S.provider!=="azure"||!!S.azRes.trim());
 function takeQuota(){const d=new Date().toDateString();let u=store.get("usage",{d,n:0});if(u.d!==d)u={d,n:0};if(u.n>=S.cap)throw new Error("今天的 AI 次數已達你設定的上限");u.n++;store.set("usage",u);}
 // 送出前最後一關：對話遮名字和聯絡方式，指示裡只遮聯絡方式
-async function ai(system,msgs,max){takeQuota();return native("callAI",prov(),S.models[S.provider],contact(system),JSON.stringify(msgs.map(m=>({...m,content:typeof m.content==="string"?mask(m.content):m.content}))),max);}
+async function ai(system,msgs,max){const mine=S.provider==="mine";if(!mine)takeQuota();else if(!QT)await refreshQuota();
+  try{return await native("callAI",prov(),mine?"gemma-4"+(QT?":"+mineLimit():""):S.models[S.provider],contact(system),JSON.stringify(msgs.map(m=>({...m,content:typeof m.content==="string"?mask(m.content):m.content}))),max);}
+  catch(e){if(mine&&/^今天的雲端額度/.test(e.message)){store.set("mineOut",new Date().toISOString().slice(0,10));if(view==="home"||view==="set")redraw();}throw e;}finally{if(mine)refreshQuota();}}
 let speakId=0,sayTok=0;
 // 同一個人說中文和英文，聲音的性別要一致
 const EN_VOICE={"zh-TW-YunJheNeural":"en-US-GuyNeural","zh-TW-HsiaoChenNeural":"en-US-JennyNeural","zh-TW-HsiaoYuNeural":"en-US-AriaNeural"};
@@ -67,7 +82,7 @@ const fill=(e,kids)=>{e.textContent="";e.append(...kids);};
 let view="home",arg=null;const backTo={refs:"set",care:"home",q:"bank",add:"bank",rep:"log",setup:"home",prep:"home",single:"bank",reflect:"log",talk:"home",backup:"set"};
 const TABS=[["home","練習"],["bank","題庫"],["log","紀錄"],["set","設定"]];
 let repTab="top";
-function go(v,a=null){stopSpeak();if(TK&&TK.on)tkEnd(true);if(v==="rep")repTab="top";view=v;arg=a;render();scrollTo(0,0);}
+function go(v,a=null){if(v==="home"||v==="set")setTimeout(refreshQuota,0);stopSpeak();if(TK&&TK.on)tkEnd(true);if(v==="rep")repTab="top";view=v;arg=a;render();scrollTo(0,0);}
 function render(){
   const full=view==="iv";nav.hidden=full;app.className=full?"full":"";
   fill(nav,TABS.map(([v,t])=>btn(t,()=>go(v),"",{"aria-current":(v===view||backTo[view]===v)?"page":null})));
@@ -99,7 +114,8 @@ const VIEWS={
   h("h2",{},"英文"),chips([["rand","隨機"],["","不考"],["few","偶爾問 1 題"],["mix","突然問 1 到 2 題"],["half","一半英文"],["all","全英文"]],S.eng,v=>setv("eng",v)),
   S.eng&&h("p",{cls:"mute"},(S.eng==="rand"?"多半不考，有時突然問一兩題，偶爾整場都是英文。":S.eng==="few"?"大約三場會有一場，突然問一題英文。":S.eng==="mix"||S.eng==="half"?"中文面試到一半，會突然請你用英文回答。":"面試官全程說英文，看不懂可以按「看中文意思」。")+"用簡單的短句就好。"+(aiReady()?"":"沒有接 AI 時，只檢查長度、例子和連接詞，不會改文法。")),
   h("p",{},""),btn("更多設定：職缺、履歷、論文、題目類別",()=>go("setup"),"btn sub"),btn(`面試準備：我的故事（${STORIES.filter(x=>storyDone(store.get("stories",{})[x.id])).length} / 5）與檢查表`,()=>go("prep"),"btn sub"),btn("固定題檢測：同樣 5 題，看有沒有進步",()=>startInterview(null,true),"btn sub"),btn("口語練習：同一段話講三遍",()=>{TK=null;go("talk");},"btn sub"),
-  !aiReady()&&h("div",{cls:"notice"},h("p",{},"目前沒有接 AI，面試官照固定規則追問，一樣可以練。接上後會聽懂內容並講評。"),btn("設定 AI",()=>go("set"),"link")),
+  mineOut()?swapCard():S.provider==="mine"&&hasKey()?[quotaBar(),QT&&mineLeft()<PER*1.2&&h("p",{cls:"mute"},"剩下的額度可能不夠練完一場。用完會自動改用內建追問，不會中斷。")]:null,
+  !aiReady()&&!mineOut()&&h("div",{cls:"notice"},h("p",{},"目前沒有接 AI，面試官照固定規則追問，一樣可以練。接上後會聽懂內容並講評。"),btn("設定 AI",()=>go("set"),"link")),
   h("div",{cls:"startbar"},h("p",{cls:"mute"},`${S.role==="project"?"專案助理":"行政助理"}，${S.count} 題，委員隨機${S.eng==="all"?"，全英文":S.eng?"，可能問英文":""}`),btn("開始口試",()=>startInterview()))];},
  prep(){const all=store.get("stories",{}),ck=store.get("prep",{}),n=STORIES.filter(x=>storyDone(all[x.id])).length;
   const put=(id,k,v)=>{const a=store.get("stories",{});a[id]={...(a[id]||{}),[k]:v};store.set("stories",a);};
@@ -183,7 +199,8 @@ const VIEWS={
    K&&!az&&S.provider!=="mine"&&[h("p",{},""),btn(list.length?"重新讀取模型清單":"第二步：讀取可用模型",loadModels,list.length?"btn sub":"btn",{id:"lm"}),
     list.length>0&&[h("label",{cls:"f",for:"md"},"使用的模型"),h("select",{id:"md",on:{change:e=>{S.models[S.provider]=e.target.value;save();}}},list.map(m=>{const o=h("option",{value:m},m);if(m===S.models[S.provider])o.selected=true;return o;})),h("p",{cls:"mute"},"名稱有 flash、haiku、mini 的通常較快也較便宜，適合口試對話。"),
     btn("測試連線",testAI,"btn sub",{id:"ta"})]],
-   h("label",{cls:"f",for:"cap"},"每天最多呼叫 AI"),h("select",{id:"cap",on:{change:e=>{S.cap=+e.target.value;save();}}},[60,120,300].map(n=>{const o=h("option",{value:n},n+" 次");if(n===S.cap)o.selected=true;return o;})),h("p",{cls:"mute"},`今天已用 ${u.d===new Date().toDateString()?u.n:0} 次`),
+   S.provider==="mine"&&K&&[mineOut()?swapCard():quotaBar(),h("h2",{},"我每天最多用多少"),chips([[25,"四分之一"],[50,"一半"],[75,"四分之三"],[100,"全部"]],S.minePct||100,v=>{store.set("mineOut","");setv("minePct",v);}),h("p",{cls:"mute"},QT?`目前設定${games(mineLimit())}。達到後會停用雲端，提醒你換自己的金鑰。`:"達到後會停用雲端，提醒你換自己的金鑰。")],
+   S.provider!=="mine"&&[h("label",{cls:"f",for:"cap"},"每天最多呼叫 AI"),h("select",{id:"cap",on:{change:e=>{S.cap=+e.target.value;save();}}},[60,120,300].map(n=>{const o=h("option",{value:n},n+" 次");if(n===S.cap)o.selected=true;return o;})),h("p",{cls:"mute"},`今天已用 ${u.d===new Date().toDateString()?u.n:0} 次`)],
    h("h2",{},"口試畫面"),h("label",{cls:"switch"},"顯示面試官說的文字",h("input",{type:"checkbox",checked:S.subtitle,on:{change:e=>{S.subtitle=e.target.checked;save();}}})),h("p",{cls:"mute"},"關掉後只能用聽的，更接近真實口試。"),
    h("h2",{},"面試官的聲音"),chips([["phone","瀏覽器內建"]],S.voice,v=>setv("voice",v)),
    S.voice==="azure"&&[line("語音資源的地區","azRegion","例：eastasia",30),h("p",{},"語音金鑰：",h("b",{},VK?"已設定":"尚未設定")),btn(VK?"更換語音金鑰":"輸入語音金鑰",()=>N?N.askKey("azspeech"):toast("這個瀏覽器無法使用這個功能"),"btn sub"),VK&&btn("刪除語音金鑰",()=>{if(confirm("確定從這支手機刪除語音金鑰？")){N.clearKey("azspeech");render();}},"btn warn"),
@@ -322,7 +339,7 @@ function beginInterview(single,std,rev,again){
     seal:h("div",{cls:"seal big","aria-hidden":"true"},p.seal),name:h("p",{cls:"mute"},p.name),say:h("div",{cls:"say","aria-live":"polite"}),
     clock:h("div",{cls:"clock"}),mic:null,ans:h("textarea",{placeholder:"按麥克風開始說，也可以直接打字","aria-label":"你的回答",maxlength:"6000",on:{input:()=>{const v=IV;if(v&&v.lim&&v.state==="ready"&&!v.t0){v.t0=Date.now();tickOn(v);}}}}),prog:h("span",{cls:"mute"}),send:null};
   IV.mic=btn("開始回答",toggleMic,"mic");IV.send=btn("送出回答",()=>submit());
-  IV.el=[h("div",{cls:"top"},IV.prog,btn("結束口試",leaveInterview,"link")),h("div",{cls:"stage"},IV.seal,IV.name,members&&h("div",{cls:"panel"},IV.seats=members.map(m=>h("span",{},m.name)))),IV.say,IV.zh=h("p",{cls:"mute",hidden:true}),IV.zhb=btn("看中文意思",()=>{const v=IV;v.zh.hidden=!v.zh.hidden;v.zhb.textContent=v.zh.hidden?"看中文意思":"收起中文";},"link",{hidden:true}),h("div",{cls:"stage"},IV.mic,IV.clock),IV.resb=btn("一時想不到",()=>{const v=IV;v.res.textContent="可以先說："+RESCUE.map(x=>"「"+x[v.lang?1:0]+"」").join("　");v.res.hidden=!v.res.hidden;},"link"),IV.res=h("p",{cls:"mute",hidden:true}),IV.ans,h("p",{},""),h("div",{cls:"row"},btn("重聽問題",()=>{if(IV.state==="ready"){interviewer(IV.last,IV.sp);}},"btn sub"),IV.send)];
+  IV.el=[h("div",{cls:"top"},IV.prog,btn("結束口試",leaveInterview,"link")),h("div",{cls:"stage"},IV.seal,IV.name,members&&h("div",{cls:"panel"},IV.seats=members.map(m=>h("span",{},m.name)))),IV.say,IV.zh=h("p",{cls:"mute",hidden:true}),IV.zhb=btn("看中文意思",()=>{const v=IV;v.zh.hidden=!v.zh.hidden;v.zhb.textContent=v.zh.hidden?"看中文意思":"收起中文";},"link",{hidden:true}),h("div",{cls:"stage"},IV.mic,IV.clock),h("p",{id:"qi",cls:"mute"},S.provider==="mine"&&hasKey()?quotaLine():""),IV.resb=btn("一時想不到",()=>{const v=IV;v.res.textContent="可以先說："+RESCUE.map(x=>"「"+x[v.lang?1:0]+"」").join("　");v.res.hidden=!v.res.hidden;},"link"),IV.res=h("p",{cls:"mute",hidden:true}),IV.ans,h("p",{},""),h("div",{cls:"row"},btn("重聽問題",()=>{if(IV.state==="ready"){interviewer(IV.last,IV.sp);}},"btn sub"),IV.send)];
   (members||[p]).forEach(x=>{IV.minds[x.name]=newMind(x);});go("iv");
   if(members&&en)return ask(`Hello, there are ${members.length} of us today. Let's begin.\n${qs[0].q}`,members[qs[0].own]);
   if(en)return ask(enSay(p)[0]+"\n"+qs[0].q,p);
@@ -528,6 +545,7 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
   const sc=scoreOf(r);
   if(T.length)out.push(btn("把結果念給我聽",()=>{const f=firstFix(Array.isArray(r.holes)?r.holes:[]),m=markQ(T.filter(t=>t.qi===T[0].qi),qOf(T[0])),x=a&&list(a.fixes)[0]||f&&f.fix;speak(`這場公正分數 ${sc.total} 分，${sc.total>=60?"及格":"還沒及格"}。第一題，${m.thought}${m.lack?"可以再補"+m.lack+"。":""}${x?"下一場先改這一件："+x:"這場沒有明顯的漏洞。"}`,persona("warm"));},"btn sub"));
   if(sc&&sc.total<60&&!r.std)out.push(h("div",{cls:"notice"},h("p",{},"很多人練習時也會卡在這裡。這個分數說的是這場回答，不是你這個人。先看下面那一件，只改它就好。")));
+  if(mineOut()&&!r.ai)out.push(swapCard());
   if(r.aiOld)out.push(h("p",{cls:"mute"},"你更正過聽寫，AI 的總分和講評還是看舊的文字。"));
   out.push(scoreCard(r),r.rf&&(r.rf.self||r.rf.n)&&h("p",{cls:"mute"},[r.rf.self&&(f=>`你給自己 ${r.rf.self} 分，實際 ${f.total} 分，`+(r.rf.self-f.total>=10?"偏高，下次多找證據":f.total-r.rf.self>=10?"偏低，你比自己想的好":"很接近"))(scoreOf(r)),r.rf.n&&`考點猜對 ${r.rf.hit}/${r.rf.n} 題`].filter(Boolean).join("；")+"。"),h("div",{cls:"next"},h("b",{},ff?"下一場先改這一件":"下一場可以這樣練"),h("p",{},ff?ff.fix:T.length?"這場沒有明顯的漏洞。下一場增加題數，或把英文打開試試。":"這場沒有回答內容。先從 3 題開始就好。"),ff&&ff.w&&h("p",{cls:"mute"},"因為："+ff.w),plan&&h("p",{},"把它變成一句計畫："+plan),plan&&btn(S.plan===plan?"已設定，下次開始前會提醒你":"下次開始前提醒我",()=>{S.plan=plan;save();redraw();},"btn sub",{disabled:S.plan===plan})),
     h("div",{cls:"tabs"},[["top","重點"],["each","逐題"],["who","面試官"]].map(([k,t])=>btn(t,()=>{repTab=k;redraw();},"tab",{"aria-pressed":String(repTab===k)}))));
@@ -571,4 +589,4 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
     btn("刪除這筆紀錄",()=>{if(confirm("確定刪除這筆紀錄？")){store.set("log",store.get("log",[]).filter(x=>x.id!==id));go("log");}},"btn warn"));
   return out;}
 window.onPause=()=>{stopSpeak();if(IV&&IV.state==="rec"){const v=IV;ivState("think");endRec(v).then(()=>{if(IV===v)ivState("ready");});}};
-render();
+render();setTimeout(refreshQuota,0);
