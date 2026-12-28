@@ -323,12 +323,15 @@ function beginInterview(single,std,rev,again){
   // 隨機抽到的只挑一項出專屬題，免得整場都在問領導風格；自己指定的一定會出
   const one=pick(["lead","pd","trait","bias","cult"]),use=(k,mine,v)=>mine||one===k?v:"";
   const members=panel?makeMembers({school:S.school,role:S.role,size:S.psize,lead:ld,pd,trait:tr}):null;
+  // 這場由幾位委員主問，每位連問 2 到 4 題
+  let sizes=turnSizes(single?single.length:S.count);const askers=members?pickAskers(members,sizes.length):null;
   // 履歷、職稱、論文這些個人資料一律優先
-  let qs=(std?FIXED:single?single.map((x,i)=>({...x,own:members?i%members.length:0})):(S.cats.length?x=>x:x=>withClose(x,playQ()))(buildSet(playQ(),{role:S.role,cats:S.cats,count:S.count,pid,lead:use("lead",okLead,ld),pd:use("pd",PD[S.pd],pd),trait:use("trait",trait(S.trait),tr),bias:ind?use("bias",false,ind.bias):"",cult:use("cult",cult(S.cult),cu),school:S.school,unit:S.unit,years:S.years,members,kw:topicKw(S.title,S.unit,S.job)}))).map(x=>withSchool(x,S));
+  let qs=(std?FIXED:single?single.map((x,i)=>({...x,own:members?i%members.length:0})):(S.cats.length?x=>x:x=>withClose(x,playQ()))(buildSet(playQ(),{role:S.role,cats:S.cats,count:S.count,pid,lead:use("lead",okLead,ld),pd:use("pd",PD[S.pd],pd),trait:use("trait",trait(S.trait),tr),bias:ind?use("bias",false,ind.bias):"",cult:use("cult",cult(S.cult),cu),school:S.school,unit:S.unit,years:S.years,members:members?askers.map(i=>members[i]):null,kw:topicKw(S.title,S.unit,S.job)}).map(x=>members?{...x,own:askers[x.own]}:x))).map(x=>withSchool(x,S));
   const eng=!std&&!single?S.eng:"";
   const EO={role:S.role,years:S.years};
   if(!std&&!single&&!S.cats.length&&eng!=="all"&&qs.length>=3&&S.odd&&(S.odd==="often"||Math.random()<.4))qs=oddOne(qs,playQ().filter(x=>!x.ex||!S.years||x.ex===(S.years==="none"?"n":"e")),S.odd==="often"&&qs.length>=8?2:1);
   if(eng==="all")qs=buildEnglish(allQ(),S.count,S.school,EO).map((x,i)=>({...x,own:members?i%members.length:0}));else if(eng&&(eng!=="few"||Math.random()<.35))qs=mixEnglish(qs,allQ(),S.school,eng==="few"?1:eng==="half"?Math.max(1,Math.floor(qs.length/2)):0,EO);
+  if(members){if(qs.length!==sizes.reduce((a,b)=>a+b,0))sizes=turnSizes(qs.length);qs=takeTurns(qs,members,askers,sizes);}
   if(!std&&S.introT)qs=qs.map((x,i)=>i===0&&(x.id==="en1"||x.q.includes("介紹你自己"))?{...x,lim:S.introT==="rand"?pick([60,180,300]):S.introT}:x);
   const en=qs.length>0&&qs.every(x=>x.lang);
   if(!qs.length)return toast("這個職務和類別沒有題目，請換一個類別");
@@ -432,7 +435,12 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   if(r.follow){v.fu++;return ask(r.say,r.by||sp);}
   if(r.by){await interviewer(r.say,r.by);if(IV!==v)return;r.say="";}
   v.qi++;v.fu=0;
-  if(nextQ){const text=qText(nextQ),np=v.members?v.members[nextQ.own]:sp;
+  if(nextQ){const text=qText(nextQ),np=v.members?v.members[nextQ.own]:sp,was=v.members?v.members[v.qs[v.qi-1].own]:sp;
+    // 換人問：前一位交棒，或下一位自己接話
+    if(np!==was){const E1=!!v.en,hand=Math.random()<.65,h0=(fresh(E1?EN_HAND:HAND,v.used)||(E1?EN_HAND:HAND)[0]),t0=pick(E1?EN_TAKE:TAKE);if(hand&&!E1)v.used.push(h0);
+      if(r.say&&(sp!==was||!hand)){await interviewer(r.say,sp);if(IV!==v)return;r.say="";}
+      if(hand){await interviewer((r.say?r.say+"\n":"")+h0.replace("{n}",np.name),was);if(IV!==v)return;return ask(text,np);}
+      return ask(t0+"\n"+text,np);}
     if(np===sp)return ask((r.say?r.say+"\n":"")+text,sp);
     if(r.say)await interviewer(r.say,sp);if(IV!==v)return;return ask(text,np);}
   v.qi--;const top=grip&&topHole(v.holes);
