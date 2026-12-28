@@ -4,7 +4,7 @@ const N=window.Native||null;           // Android 原生橋接
 // ── 儲存（只在手機本機）
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){toast("儲存空間不足，這筆沒有存到");return false;}}};
-const DEF={eng:"",odd:"some",introT:"rand",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:5,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
+const DEF={date:"",eng:"",odd:"some",introT:"rand",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:5,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
 let S=Object.assign({},DEF,store.get("settings",{}));
 // 1.5 起預設隨機面試官。舊設定只改這一次，之後照使用者選的
 if(!S.v15){S.v15=1;if(S.persona!=="panel")S.persona="rand";store.set("settings",S);}
@@ -86,6 +86,8 @@ const VIEWS={
   h("h1",{},"校務口試室"),h("p",{cls:"mute"},S.target.trim()?`準備應徵：${S.target.trim()} ${S.unit.trim()}`:"學校專案助理與行政助理的口試練習"),
   S.plan&&h("div",{cls:"notice"},h("b",{},"你的計畫"),h("p",{},S.plan),btn("不用提醒了",()=>{S.plan="";save();redraw();},"link")),
   due.length>0&&h("div",{cls:"card"},h("b",{},`今天有 ${due.length} 題該複習`),h("p",{cls:"mute"},"上次沒答好的題目，隔幾天再答一次，比同一天一直重看記得久。"),btn(`複習 ${Math.min(5,due.length)} 題`,()=>startInterview(due.slice(0,5).map(x=>x.q),false,true),"btn sub")),
+  (d=>d&&h("div",{cls:"card"},h("b",{},d.t),h("p",{},d.s),d.go==="add"?btn("記下被問到的題目",()=>go("add"),"btn sub"):d.go?btn("打開面試準備",()=>go("prep"),"btn sub"):null,d.d<0&&btn("換下一間，清除日期",()=>{S.date="";save();redraw();},"link")))(dayPlan(S.date,Date.now())),
+  (r=>r&&r.turns&&r.turns.length&&h("div",{cls:"card"},h("b",{},"上次口試沒有做完"),h("p",{},`已回答 ${r.turns.length} 次，內容還在。`),btn("看結果",()=>{const L=store.get("log",[]);L.unshift(r);store.set("log",L.slice(0,40));store.set("draft",null);go("rep",r.id);},"btn sub"),btn("不用了",()=>{store.set("draft",null);redraw();},"link")))(store.get("draft",null)),
   h("h2",{},"今天由誰來面試你"),
   who(S.persona==="rand"&&!pickOne,"？","隨機面試官","最像真的面試，結束才知道他是誰。",()=>{pickOne=false;setv("persona","rand");}),
   who(S.persona==="panel"&&!pickOne,"團","評選小組","三到五位委員，職位和個性都隨機。",()=>{pickOne=false;setv("persona","panel");}),
@@ -130,6 +132,7 @@ const VIEWS={
   h("h2",{},"應徵的職缺"),line("職缺連結","jobUrl","貼上徵才公告的網址",500),h("p",{},""),h("p",{cls:"mute"},"網頁版不會自動讀網址，請把公告內容貼到下面的「職缺說明」。"),
   line("學校","target","例：國立臺灣大學"),line("單位或計畫","unit","例：教務處"),
   line("職缺名稱","title","例：營養午餐助理"),
+  h("label",{cls:"f",for:"f-date"},"面試日期（可以不填）"),h("input",{id:"f-date",type:"date",value:S.date,on:{change:e=>{S.date=e.target.value;save();}}}),
   field("職缺說明","job","也可以直接把工作內容貼在這裡"),
   h("h2",{},"學校類型"),chips(["大學","高中職","國中","國小"].map(x=>[x,x]),S.school,v=>setv("school",v)),
   h("h2",{},"你的工作年資"),chips([["none","沒有工作經驗"],["lt1","不到 1 年"],["y3","1 到 3 年"],["y5","3 年以上"]],S.years,v=>setv("years",S.years===v?"":v)),
@@ -177,8 +180,9 @@ const VIEWS={
    btn("儲存題目",()=>{if(!q.value.trim())return toast("請先填寫題目");const m=store.get("mine",[]);m.push({id:"m"+Date.now(),...(lineLang(q.value)?{lang:"en"}:{}),c:lineLang(q.value)?"eng":c.value,r:"both",d:2,q:q.value.trim(),k:L(k),f:L(f)});if(store.set("mine",m)){toast("已新增");go("bank",{c:c.value});}}),btn("取消",()=>go("bank"),"btn sub")];},
  log(){const L=store.get("log",[]);return [h("h1",{},"練習紀錄"),!L.length&&h("p",{cls:"mute"},"還沒有紀錄。完成一場口試後會存在這裡。"),
   (z=>z.length>1&&h("div",{cls:"card"},h("b",{},"最近的分數"),h("p",{},z.join(" → ")),h("p",{cls:"mute"},"題目和面試官不同，差十分以內不一定代表進步或退步。要比較請用固定題檢測。")))(L.filter(r=>!r.std).slice(0,6).reverse().map(r=>(scoreOf(r)||{total:0}).total)),
+  (K=>K.length>0&&h("div",{cls:"card"},h("b",{},"你各種題型的表現"),K.map(x=>{const b=h("b",{});b.style.width=x.avg*20+"%";return h("div",{cls:"bar"},x.name,h("i",{},b),`${x.avg} 分`);}),K[0].avg<4&&btn(`專練最弱的「${K[0].name}」`,()=>{const q=pickKind(allQ(),K[0].k,5,S);q.length?startInterview(q):toast("這類題目不夠");},"btn sub"),h("p",{cls:"mute"},"滿分 5 分，最近 20 場的平均，至少兩題才列。題數少時只供參考。")))(kindStats(L,qOf)),
   L.map(r=>h("button",{type:"button",cls:"item",on:{click:()=>go("rep",r.id)}},`${r.std?"固定題檢測":persona(r.persona).name} · ${r.role==="project"?"專案助理":"行政助理"}`,h("span",{cls:"mute"},new Date(r.id).toLocaleString("zh-TW",{dateStyle:"medium",timeStyle:"short"})+`，回答 ${r.turns.length} 次`+(f=>f?`，${f.total} 分`:"")(scoreOf(r))+(r.ai?"，已講評":"")+(r.pre&&r.post&&r.pre.anx&&r.post.anx?`，緊張 ${r.pre.anx}→${r.post.anx}`:"")+(r.pre&&r.post&&r.pre.conf&&r.post.conf?`，信心 ${r.pre.conf}→${r.post.conf}`:"")))),
-  L.length>0&&btn("清除全部紀錄",()=>{if(confirm("確定清除全部練習紀錄和複習清單？清除後無法復原。")){store.set("log",[]);store.set("due",[]);render();}},"btn warn")];},
+  L.length>0&&btn("清除全部紀錄",()=>{if(confirm("確定清除全部練習紀錄和複習清單？清除後無法復原。")){store.set("log",[]);store.set("due",[]);store.set("draft",null);render();}},"btn warn")];},
  rep(){return reportView(arg);},reflect(){return reflectView(arg);},talk(){return talkView();},backup(){return backupView();},
  set(){const K=hasKey(),provs={gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI"},az=S.provider==="azure",VK=!!(N&&N.hasKey("azspeech"));const u=store.get("usage",{d:"",n:0});
   const list=store.get("modelList",{})[S.provider]||[];
@@ -225,6 +229,8 @@ const VIEWS={
    h("p",{cls:"mute"},"台灣情境：人情與面子，黃光國（1987，American Journal of Sociology）；集體與個人取向，Oyserman 等（2002，Psychological Bulletin）；基層公務人員的裁量，Lipsky（1980）；前台與後台，Goffman。2025 年一項 102 國研究指出，「西方個人主義、東方集體主義」是過度簡化，所以兩種取向都可能抽到。行政中立題依公務人員行政中立法第 17 條與銓敘部問答撰寫，是否準用要看進用方式。"),
    h("p",{cls:"mute"},"社會學與政治學怎麼研究錄用：面試官的情緒與評價，Rivera（2015，American Journal of Sociology）；公部門錄用中的政治酬庸與主管偏好熟人，Hassan、Larreguy 與 Russell（2024，American Political Science Review，肯亞地方政府資料）；公共服務動機與錄用決定，Bromberg 與 Charbonneau（2020，Public Personnel Management）。答到重點：Grice 的合作原則；訊號理論：Spence（這兩項依教科書知識）。"),
    h("p",{cls:"mute"},"評分：同一把尺、固定比重計算，參考 Kuncel 等（2013，Journal of Applied Psychology）機械式合併資料比憑印象合併更能預測表現。猜考點：Ingold 等（2015，Journal of Business and Psychology）。先檢討再看結果：Tannenbaum 與 Cerasoli（2013，Human Factors）。口語：de Jong 與 Perfetti（2011，Language Learning）；聲音與評價，DeGroot 與 Motowidlo（1999，Journal of Applied Psychology）；非語言線索統合分析，Martín-Raugh 等（2023，Journal of Organizational Behavior）。比重、60 分及格和加減分是本 App 的設計，沒有做過效度驗證。"),
+   h("p",{cls:"mute"},"心裡的尺：依題型寫好每一級的樣子再打分，叫定錨評量。考選部《國家考試口試參考手冊》與結構化口試的做法；經驗題搭配有文字說明的評分表時效度較高，Taylor 與 Small（2002，Journal of Occupational and Organizational Psychology）。這裡每一級的文字是本 App 訂的，不是考選部的評分表。"),
+   h("p",{cls:"mute"},"怎麼回答，台灣的研究：被質疑時，合理說明能提高面試官對能力的評價，單純開脫沒有得到支持，蔡維奇、吳祉芸（2012，組織與管理）；應徵者有禮貌，專業能力的評價也較高，羅新興等（2009，人力資源管理學報）；151 位應徵者、25 家公司，面談時間長，自我推銷的效果就不明顯，Tsai、Chen 與 Chiu（2005，Journal of Management）。國外：說故事，Bangerter 等（2014，Journal of Business and Psychology）；回答延遲，Brosy 等（2016，Discourse Processes）、Ziano 與 Wang（2021，Journal of Personality and Social Psychology）；假謙虛，Sezer 等（2018，同一期刊）；反問，Bitterly 與 Schweitzer（2020，同一期刊）。多數只讀到摘要。"),
    h("p",{cls:"mute"},"工作壓力：工作要求與資源模型，Demerouti 等（2001，Journal of Applied Psychology）、Lesener 等（2019，Work & Stress）；挑戰與阻礙型壓力，LePine 等（2005，Academy of Management Journal）；要求與控制，Karasek（1979，Administrative Science Quarterly）；下班後恢復，Bennett 等（2018，Journal of Organizational Behavior）。核銷題依政府支出憑證處理要點（2021 年修正）撰寫，各校可能更嚴。"),
    h("p",{cls:"mute"},"怪題、私人題與 Office 題的方向，參考 Dcard、PTT、Reddit、104、1111、面試趣上的公開經驗與整理，文字重寫。英文題由中文題庫翻譯，專有名詞參考臺灣大學等校的雙語詞彙。"),
    h("p",{cls:"mute"},"團隊合作：五個核心要素，Salas、Sims 與 Burke（2005，Small Group Research）；團隊歷程與表現的統合分析，LePine 等（2008，Personnel Psychology）；說出只有自己知道的資訊，Mesmer-Magnus 與 DeChurch（2009，Journal of Applied Psychology）；人際衝突和分工衝突對團隊不利，De Wit、Greer 與 Jehn（2012，Journal of Applied Psychology）；信任與團隊表現，De Jong、Dirks 與 Gillespie（2016，Journal of Applied Psychology）；研究回顧，Mathieu 等（2019，Annual Review of Organizational Psychology and Organizational Behavior）。台灣大學學務團隊：張同廟、劉維群（2010，教育與社會研究）。多數只讀到摘要；用字判斷六個方向是本 App 的設計。"),
@@ -286,7 +292,7 @@ async function makeResumeQ(){
 }
 // ── 口試流程
 let IV=null;
-function startInterview(single,std,rev){
+function startInterview(single,std,rev,again){
   // 「每場隨機」在這裡抽成實際的類型，結束後才公布；評選小組本來就全部隨機
   const blind=!std&&S.persona==="rand",pid=std?"warm":blind?pick(PERSONAS.filter(x=>!x.panel)).id:S.persona,R=x=>!std&&(x==="rand"||(blind&&!x));
   const panel=pid==="panel",okLead=!std&&leadsFor(S.school).some(l=>l.id===S.lead)?S.lead:"";
@@ -308,11 +314,11 @@ function startInterview(single,std,rev){
   const p=std?{...persona("warm"),name:"固定題檢測",seal:"定",open:"每題只問一次，不追問。請直接回答。",ack:["好，下一題。"]}:{...withInd(persona(pid),ind),...(blind?{name:"面試官",seal:"？",real:persona(pid).name}:{})};
   if(S.burst&&!single&&!std&&qs.length>=3){const first=1+Math.floor(Math.random()*(qs.length-1));
     qs.forEach((q,i)=>{if(q.lang||q.fm==="role"||i===0||q.c==="close")return;if(i===first||Math.random()<.12){const b=makeBurst(q,Math.random()<.3?4:3);q.burst=b.list;q.full=b.text;}});}
-  IV={en,std:!!std,rev:!!rev,follow:std?0:S.follow,pre:{...PRE},members,mb:std?"":S.mbti==="rand"?randType():S.mbti,holes:S.weak.map(w=>({w,n:1})),cfg:{title:S.title.trim(),thesis:S.thesis.trim(),years:S.years,target:S.target.trim(),unit:S.unit.trim(),lead:ld,pd,trait:tr,cult:cu,grip:S.grip&&!std,role:S.role,school:S.school,level:S.level,profile:S.profile,job:S.job},p,qs,qi:0,fu:0,turn:0,turns:[],used:[],useAI:aiReady(),state:"idle",text:"",t0:0,sec:0,alive:true,
+  IV={en,again:again||null,std:!!std,rev:!!rev,follow:std?0:S.follow,pre:{...PRE},members,mb:std?"":S.mbti==="rand"?randType():S.mbti,holes:S.weak.map(w=>({w,n:1})),cfg:{title:S.title.trim(),thesis:S.thesis.trim(),years:S.years,target:S.target.trim(),unit:S.unit.trim(),lead:ld,pd,trait:tr,cult:cu,grip:S.grip&&!std,role:S.role,school:S.school,level:S.level,profile:S.profile,job:S.job},p,qs,qi:0,fu:0,turn:0,turns:[],used:[],useAI:aiReady(),state:"idle",text:"",t0:0,sec:0,alive:true,
     seal:h("div",{cls:"seal big","aria-hidden":"true"},p.seal),name:h("p",{cls:"mute"},p.name),say:h("div",{cls:"say","aria-live":"polite"}),
     clock:h("div",{cls:"clock"}),mic:null,ans:h("textarea",{placeholder:"按麥克風開始說，也可以直接打字","aria-label":"你的回答",maxlength:"6000",on:{input:()=>{const v=IV;if(v&&v.lim&&v.state==="ready"&&!v.t0){v.t0=Date.now();tickOn(v);}}}}),prog:h("span",{cls:"mute"}),send:null};
   IV.mic=btn("開始回答",toggleMic,"mic");IV.send=btn("送出回答",()=>submit());
-  IV.el=[h("div",{cls:"top"},IV.prog,btn("結束口試",leaveInterview,"link")),h("div",{cls:"stage"},IV.seal,IV.name,members&&h("div",{cls:"panel"},IV.seats=members.map(m=>h("span",{},m.name)))),IV.say,IV.zh=h("p",{cls:"mute",hidden:true}),IV.zhb=btn("看中文意思",()=>{const v=IV;v.zh.hidden=!v.zh.hidden;v.zhb.textContent=v.zh.hidden?"看中文意思":"收起中文";},"link",{hidden:true}),h("div",{cls:"stage"},IV.mic,IV.clock),IV.ans,h("p",{},""),h("div",{cls:"row"},btn("重聽問題",()=>{if(IV.state==="ready"){interviewer(IV.last,IV.sp);}},"btn sub"),IV.send)];
+  IV.el=[h("div",{cls:"top"},IV.prog,btn("結束口試",leaveInterview,"link")),h("div",{cls:"stage"},IV.seal,IV.name,members&&h("div",{cls:"panel"},IV.seats=members.map(m=>h("span",{},m.name)))),IV.say,IV.zh=h("p",{cls:"mute",hidden:true}),IV.zhb=btn("看中文意思",()=>{const v=IV;v.zh.hidden=!v.zh.hidden;v.zhb.textContent=v.zh.hidden?"看中文意思":"收起中文";},"link",{hidden:true}),h("div",{cls:"stage"},IV.mic,IV.clock),IV.resb=btn("一時想不到",()=>{const v=IV;v.res.textContent="可以先說："+RESCUE.map(x=>"「"+x[v.lang?1:0]+"」").join("　");v.res.hidden=!v.res.hidden;},"link"),IV.res=h("p",{cls:"mute",hidden:true}),IV.ans,h("p",{},""),h("div",{cls:"row"},btn("重聽問題",()=>{if(IV.state==="ready"){interviewer(IV.last,IV.sp);}},"btn sub"),IV.send)];
   PRE={anx:0,conf:0};go("iv");
   if(members&&en)return ask(`Hello, there are ${members.length} of us today. Let's begin.\n${qs[0].q}`,members[qs[0].own]);
   if(en)return ask(enSay(p)[0]+"\n"+qs[0].q,p);
@@ -326,17 +332,17 @@ function ivState(st){const v=IV;v.state=st;v.seal.classList.toggle("talk",st==="
   v.send.disabled=!(st==="ready"||st==="rec");v.prog.textContent=(v.final?"最後追問":`第 ${v.qi+1} / ${v.qs.length} 題`)+(v.fu?`，追問 ${v.fu}`:"");}
 async function ask(text,sp){const v=IV;v.last=text;v.sp=sp;
   const q=v.qs[v.qi];v.lang=lineLang(text.split("\n").pop());v.zh.hidden=true;v.lim=(q&&q.lim&&v.fu===0&&!v.final)?q.lim:0;v.spoke=false;v.out=false;v.zh.textContent=q&&q.zh?q.zh+(glossFor(q.zh).length?"\n用語："+glossFor(q.zh).map(g=>g[0]+" "+g[1]).join("；"):""):"";v.zhb.textContent="看中文意思";v.zhb.hidden=!(v.lang&&q&&q.zh&&v.fu===0&&!v.final);
-  v.ans.placeholder=v.lang?"按麥克風用英文回答，也可以直接打字":"按麥克風開始說，也可以直接打字";v.ans.value="";v.sec=0;v.cutDone=false;v.clock.textContent=v.lim?`限時 ${v.lim/60} 分鐘，按下就開始倒數`:"";v.clock.classList.remove("over");await interviewer(text,sp);}
+  v.ans.placeholder=v.lang?"按麥克風用英文回答，也可以直接打字":"按麥克風開始說，也可以直接打字";v.ans.value="";v.gap=-1;v.res.hidden=true;v.sec=0;v.cutDone=false;v.clock.textContent=v.lim?`限時 ${v.lim/60} 分鐘，按下就開始倒數`:"";v.clock.classList.remove("over");await interviewer(text,sp);}
 async function interviewer(text,sp){const v=IV;ivState("talk");v.seal.textContent=sp.seal;v.name.textContent=sp.name;if(v.seats)v.seats.forEach((e,i)=>e.classList.toggle("on",v.members[i]===sp));
   v.say.textContent=S.subtitle||!N?text:"（請仔細聽）";
-  await speak(text,sp);if(IV===v&&v.alive&&v.state==="talk")ivState("ready");}
+  await speak(text,sp);if(IV===v&&v.alive&&v.state==="talk"){ivState("ready");v.rd=Date.now();}}
 function toggleMic(){const v=IV;if(v.state==="ready"){if(!N)return toast("這個瀏覽器不能語音輸入，請直接打字");rec();}
   else if(v.state==="rec"){submit();}}
 function tickOn(v){clearInterval(v.tick);v.tick=setInterval(()=>{if(IV!==v)return clearInterval(v.tick);const s=v.sec+(v.t0?(Date.now()-v.t0)/1000:0),mm=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,"0")}`;
     if(v.lim){const left=Math.max(0,Math.ceil(v.lim-s));v.clock.textContent="剩下 "+mm(left);v.clock.classList.toggle("over",left<=10);if(left<=0){clearInterval(v.tick);v.out=true;toast("時間到");submit();}return;}
     v.clock.textContent=mm(s)+(s>120?"，已超過兩分鐘":"");v.clock.classList.toggle("over",s>120);
     if(v.state==="rec"&&v.sp.cut&&!v.cutDone&&s>v.sp.cut-(v.cfg.level-2)*10)cutIn(v);},250);}
-function rec(){const v=IV;stopSpeak();if(v.t0)stopClock(v);v.spoke=true;v.base=v.ans.value?v.ans.value+(v.lang?" ":"，"):"";v.live="";v.t0=Date.now();ivState("rec");
+function rec(){const v=IV;stopSpeak();if(v.t0)stopClock(v);v.spoke=true;if(v.gap<0&&!v.ans.value)v.gap=Math.round((Date.now()-(v.rd||Date.now()))/100)/10;v.base=v.ans.value?v.ans.value+(v.lang?" ":"，"):"";v.live="";v.t0=Date.now();ivState("rec");
   onSpeech=m=>{if(IV!==v)return;
     if(m.type==="speech"){v.live=m.text;v.ans.value=v.base+m.text;if(m.done&&v.fin){const f=v.fin;v.fin=null;f();}}
     else if(m.type==="speechErr"){toast(m.text);if(v.fin){const f=v.fin;v.fin=null;f();}else if(v.state==="rec"){stopClock(v);ivState("ready");}}};
@@ -348,7 +354,8 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   const was=v.state;ivState("think");if(was==="rec")await endRec(v);else stopClock(v);if(IV!==v)return;
   const a=v.ans.value.trim()||(v.out?"（時間到，沒有回答）":"");if(!a){toast("還沒有收到回答，請再說一次或打字");return ivState("ready");}
   const q=v.qs[v.qi],said=v.last;
-  v.turns.push({qi:v.qi,qid:q.id,q:q.q,ask:said,by:v.sp.key?`${v.sp.name}（${v.sp.style}）`:v.sp.name,a,...(v.lim?{lim:v.lim,out:v.out?1:0}:{}),...stats(a,v.spoke?Math.round(v.sec):0,v.lang?qLang(q)||"en":"")});v.used.push(said);
+  v.turns.push({qi:v.qi,qid:q.id,q:q.q,ask:said,by:v.sp.key?`${v.sp.name}（${v.sp.style}）`:v.sp.name,a,...(v.lim?{lim:v.lim,out:v.out?1:0}:{}),...(v.spoke&&v.gap>=0?{gap:v.gap}:{}),...stats(a,v.spoke?Math.round(v.sec):0,v.lang?qLang(q)||"en":"")});v.used.push(said);
+  store.set("draft",makeRec(v));   // 來電或 App 被關掉時，已回答的還救得回來
   const grip=v.cfg.grip&&v.sp.id!=="warm";if(grip&&!v.useAI)addHole(v.holes,HOLES[weakness(a,v.sp.ind?v.sp.ind.d.strict:3,v.lang?qLang(q)||"en":"")]);
   if(v.final)return closing(v,v.en?"Okay, thank you.":"好，我知道了。",v.sp);
   // 弱點還沒補上時多追一次，最多三次
@@ -358,9 +365,11 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   if(v.useAI&&!v.std){try{
       const msgs=[];v.turns.slice(-6).forEach(t=>msgs.push({role:"assistant",content:t.ask},{role:"user",content:t.a}));
       msgs.unshift({role:"user",content:"（口試開始）"});
-      const t=await ai(turnPrompt(sp.ld?{...v.cfg,lead:sp.ld,pd:sp.pd,trait:sp.tr}:v.cfg,sp,q,left,nextQ,v.holes,mb),msgs,2048);r=parseTurn(t,left);if(r&&grip)addHole(v.holes,r.weak);if(!r)toast("AI 回覆格式不完整，這次改用內建追問");
+      const t=await ai(turnPrompt(sp.ld?{...v.cfg,lead:sp.ld,pd:sp.pd,trait:sp.tr}:v.cfg,sp,q,left,nextQ,v.holes,mb),msgs,2048);r=parseTurn(t,left);if(r&&r.mark){const t=v.turns[v.turns.length-1];t.mk=r.mark;t.nt=r.note;}if(r&&grip)addHole(v.holes,r.weak);if(!r)toast("AI 回覆格式不完整，這次改用內建追問");
     }catch(e){toast(e.message+"。這次改用內建追問");}
     if(IV!==v)return;}
+  // 他心裡已經給滿分，而且追問過了，就不再糾纏
+  if(!r&&v.fu>0&&!v.std){const m=markQ([v.turns[v.turns.length-1]],q,sp);if(m&&m.his===5)r={follow:false,say:pick(q.lang?enSay(sp)[1]:sp.ack)};}
   if(!r&&q.lang){const f=left>0?enFollow(q,a,sp,v.used):"";r=f?{follow:true,say:f}:{follow:false,say:pick(enSay(sp)[1])};if(f)v.used.push(f);}
   if(!r){const f=left>0?offlineFollow(q,a,sp,v.used,v.cfg.level,lead(sp.ld||v.cfg.lead),grip?v.holes:null,{mb,pd:sp.pd||v.cfg.pd,tr:sp.tr||v.cfg.trait,cult:v.cfg.cult,burst:v.fu===0?q.burst:null}):"";r=f?{follow:true,say:f}:{follow:false,say:pick(sp.ack)};if(r.follow)v.used.push(f);}
   if(r.follow){v.fu++;return ask(r.say,sp);}
@@ -372,15 +381,16 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   if(top&&v.qs.length>1){v.final=true;v.fu=0;return ask(r.say+"\n"+(v.en?EN_LAST:LAST.replace("{w}",top.w)),sp);}
   return closing(v,r.say,sp);}
 async function closing(v,say,sp){const end="\n"+(v.en?EN_END:"今天的口試到這裡。");ivState("talk");v.zhb.hidden=v.zh.hidden=true;v.say.textContent=say+end;await speak(say+end,sp);if(IV===v)finish();}
+const makeRec=v=>({seed:Math.random(),eng:v.en?"all":v.turns.some(t=>t.lang)?"mix":"",members:v.members?v.members.map(m=>({id:m.id,seed:Math.random(),name:m.name,style:m.style,mb:m.mb,ld:m.ld,pd:m.pd,tr:m.tr,ind:m.ind})):null,id:Date.now(),persona:v.p.id,role:v.cfg.role,level:v.cfg.level,cuts:v.cuts||0,turns:v.turns,title:v.cfg.title,years:v.cfg.years,profile:v.cfg.profile,lead:v.cfg.lead,pd:v.cfg.pd,trait:v.cfg.trait,cult:v.cfg.cult,ind:v.p.ind||null,pre:v.pre,stories:redact(storyText(store.get("stories",{}))),...(v.again?{again:v.again}:{}),...(v.std?{std:1}:{}),holes:v.holes.filter(x=>x.n>1||v.turns.length<4).slice(0,6)});
 function finish(){const v=IV;v.alive=false;clearInterval(v.tick);if(N)N.stopListen();onSpeech=null;IV=null;
-  if(!v.turns.length)return go("home");
-  const rec={seed:Math.random(),eng:v.en?"all":v.turns.some(t=>t.lang)?"mix":"",members:v.members?v.members.map(m=>({id:m.id,seed:Math.random(),name:m.name,style:m.style,mb:m.mb,ld:m.ld,pd:m.pd,tr:m.tr,ind:m.ind})):null,id:Date.now(),persona:v.p.id,role:v.cfg.role,level:v.cfg.level,cuts:v.cuts||0,turns:v.turns,title:v.cfg.title,years:v.cfg.years,profile:v.cfg.profile,lead:v.cfg.lead,pd:v.cfg.pd,trait:v.cfg.trait,cult:v.cfg.cult,ind:v.p.ind||null,pre:v.pre,stories:redact(storyText(store.get("stories",{}))),holes:v.holes.filter(x=>x.n>1||v.turns.length<4).slice(0,6)};
+  if(!v.turns.length){store.set("draft",null);return go("home");}
+  const rec=makeRec(v);store.set("draft",null);
   // 沒接 AI 時，把重複出現的弱點留到下一場；有 AI 則由講評決定
   if(v.cfg.grip&&!v.useAI){S.weak=v.holes.filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,3).map(x=>x.w);save();}
   if(v.std){rec.std=1;rec.holes=[];v.turns.forEach(t=>addHole(rec.holes,HOLES[weakness(t.a)]));}
   // 固定題不進複習清單，免得檢測題被練熟
-  if(!v.std){const seen=new Set(),it=[];v.turns.forEach(t=>{if(seen.has(t.qi))return;seen.add(t.qi);const q=v.qs[t.qi];if(q&&q.c!=="close")it.push({q,a:t.a});});store.set("due",nextDue(store.get("due",[]),it,Date.now()));}
-  const L=store.get("log",[]);L.unshift(rec);store.set("log",L.slice(0,40));if(S.reflect&&!v.std&&!v.rev&&rec.turns.length>=2){RF=null;go("reflect",rec.id);}else go("rep",rec.id);if(v.useAI)review(rec.id);}
+  if(!v.std&&!v.again){const seen=new Set(),it=[];v.turns.forEach(t=>{if(seen.has(t.qi))return;seen.add(t.qi);const q=v.qs[t.qi];if(q&&q.c!=="close")it.push({q,a:t.a});});store.set("due",nextDue(store.get("due",[]),it,Date.now()));}
+  const L=store.get("log",[]);L.unshift(rec);store.set("log",L.slice(0,40));if(S.reflect&&!v.std&&!v.rev&&!v.again&&rec.turns.length>=2){RF=null;go("reflect",rec.id);}else go("rep",rec.id);if(v.useAI)review(rec.id);}
 function leaveInterview(){const v=IV;if(!v)return go("home");if(!confirm(v.turns.length?"結束這場口試並查看結果？":"離開這場口試？"))return;finish();}
 
 // ── 公正分數與錄取結果
@@ -451,9 +461,15 @@ function indCard(ind,ans){if(!ind||!focus(ind.focus)||!bias(ind.bias))return nul
   return [DIALS.filter(([k])=>ind.d[k]).map(([k,n])=>{const b=h("b",{});b.style.width=ind.d[k]*20+"%";return h("div",{cls:"bar"},n,h("i",{},b),ind.d[k]+" / 5");}),
    h("p",{},h("b",{},"最看重："+F.name)),h("p",{cls:"mute"},F.desc+(ans.length?`你回答他 ${ans.length} 次，有 ${hit} 次用到相關的說法。`:"")),h("p",{},"應對："+F.tip),
    h("p",{},h("b",{},"判斷習慣："+B.name)),h("p",{cls:"mute"},B.desc),h("p",{},"應對："+B.tip)];}
+// 更正語音聽寫：重算統計，並丟掉照舊文字打的分數
+let FX=null,FXK="",fxE=null;
+function fixText(id,i,text){const a=text.trim();if(!a)return toast("不能是空的");const L=store.get("log",[]),r=L.find(x=>x.id===id),t=r&&r.turns[i];FX=null;FXK="";if(!t||a===t.a)return redraw();
+  Object.assign(t,{a,ed:1},stats(a,t.sec,t.lang?(t.sit?"ens":"en"):""));delete t.mk;delete t.nt;
+  if(!r.ai){const H=[];r.turns.forEach(x=>addHole(H,HOLES[weakness(x.a,3,x.lang?(x.sit?"ens":"en"):"")]));r.holes=H.filter(x=>x.n>1||r.turns.length<4).slice(0,6);}else r.aiOld=1;
+  store.set("log",L);toast("已更正，分數重新算過");redraw();}
 function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)return h("p",{},"找不到這筆紀錄。");
   const a=r.ai,T=r.turns,TZ=T.filter(t=>!t.lang),TE=T.filter(t=>t.lang),sum=(L,k)=>L.reduce((s,t)=>s+t[k],0),n=sum(TZ,"n"),secZ=sum(TZ,"sec"),sec=sum(T,"sec"),fill=sum(TZ,"fill"),tl=t=>t.lang?(t.sit?"ens":"en"):"",list=x=>Array.isArray(x)?x.map(String):[];
-  const shown=new Set();
+  const shown=new Set();if(FXK){const [a,b]=FXK.split("-");FX=+a===id?T[+b]:null;if(!FX)FXK="";}
   const top=[],each=[],who=[];
   const out=[h("h1",{},"口試結果"),h("p",{cls:"mute"},`${r.std?"固定題檢測":persona(r.persona).name}${r.eng==="all"?"、全英文":r.eng?"、有英文題":""}${lead(r.lead)?"、"+lead(r.lead).name+"型主管":""}，回答 ${T.length} 次`+(sec?`，說話 ${Math.floor(sec/60)} 分 ${sec%60} 秒`:"")+(r.cuts?`，被打斷 ${r.cuts} 次`:""))];
   if(cult(r.cult)){const c=cult(r.cult);who.push(h("h2",{},"這個單位的文化："+c.name),h("div",{cls:"card"},h("p",{},c.desc),h("p",{},"應對："+c.tip),h("p",{},"你可以反問："+c.ask)));}
@@ -464,6 +480,8 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
   let hs=Array.isArray(r.holes)?r.holes:[];if(!firstFix(hs)){hs=[];T.filter(t=>!answeredWell(t.a,tl(t))).forEach(t=>addHole(hs,HOLES[weakness(t.a,3,tl(t))]));}
   const plan=planFor(hs);
   const ff=a&&list(a.fixes)[0]?{w:"",fix:list(a.fixes)[0]}:firstFix(hs);
+  if(r.again){const m=markQ(T.filter(t=>t.qi===0),qOf(T[0]));out.push(h("div",{cls:"card"},h("b",{},`同一題：上次 ${r.again.pub} 分，這次 ${m.pub} 分`),h("p",{},m.pub>r.again.pub?"有進步。隔幾天再答一次，才會變成你的。":m.pub===r.again.pub?"差不多。看「逐題」裡這題還缺什麼，只補那一項。":"這次比較低。先看清楚要補哪一項，休息一下再試。")));}
+  if(r.aiOld)out.push(h("p",{cls:"mute"},"你更正過聽寫，AI 的總分和講評還是看舊的文字。"));
   out.push(scoreCard(r),r.rf&&(r.rf.self||r.rf.n)&&h("p",{cls:"mute"},[r.rf.self&&(f=>`你給自己 ${r.rf.self} 分，實際 ${f.total} 分，`+(r.rf.self-f.total>=10?"偏高，下次多找證據":f.total-r.rf.self>=10?"偏低，你比自己想的好":"很接近"))(scoreOf(r)),r.rf.n&&`考點猜對 ${r.rf.hit}/${r.rf.n} 題`].filter(Boolean).join("；")+"。"),h("div",{cls:"next"},h("b",{},ff?"下一場先改這一件":"下一場可以這樣練"),h("p",{},ff?ff.fix:T.length?"這場沒有明顯的漏洞。下一場把壓力調高一級，或換評選小組試試。":"這場沒有回答內容。先從 3 題開始就好。"),ff&&ff.w&&h("p",{cls:"mute"},"因為："+ff.w),plan&&h("p",{},"把它變成一句計畫："+plan),plan&&btn(S.plan===plan?"已設定，下次開始前會提醒你":"下次開始前提醒我",()=>{S.plan=plan;save();redraw();},"btn sub",{disabled:S.plan===plan})),
     h("div",{cls:"tabs"},[["top","重點"],["each","逐題"],["who","面試官"]].map(([k,t])=>btn(t,()=>{repTab=k;redraw();},"tab",{"aria-pressed":String(repTab===k)}))));
   if(r.std){const old=store.get("log",[]).find(x=>x.std&&x.id<r.id&&x.turns.length===T.length),s=fixedScore(T),o=old&&fixedScore(old.turns);
@@ -477,7 +495,7 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
   if(TE.length){const es=sum(TE,"sec"),C=TE.map(t=>engCheck(t.a,t.sit));top.push(h("h2",{},"英文回答"),h("div",{cls:"card"},ENGC.map(([k,nm,d])=>{const c=C.filter(x=>x[k]).length,b=h("b",{});b.style.width=c/TE.length*100+"%";return [h("div",{cls:"bar"},nm,h("i",{},b),`${c}/${TE.length}`),h("p",{cls:"mute"},d)];}),
     es>=5&&h("p",{},`平均每分鐘 ${Math.round(sum(TE,"n")/es*60)} 個英文字。講慢沒關係，中間停頓太久可以說 Let me think for a second。`),sum(TE,"fill")>0&&h("p",{},`um、uh、you know 這類口頭禪約 ${sum(TE,"fill")} 次。`),
     h("p",{cls:"mute"},"依用字粗略判斷，數字標準是本 App 訂的，不是英文檢定分數。發音聽不出來；文法和更自然的說法要接 AI 才會講評。")));}
-  if(TZ.length)top.push(h("h2",{},"說話狀況"),h("div",{cls:"card"},h("p",{},secZ>=5?`平均每分鐘 ${Math.round(n/secZ*60)} 字。一般口語大約 180 到 240 字，太快會聽不清楚。`:"這場多為打字，沒有語速資料。"),h("p",{},`口頭禪（然後、就是、那個、其實等）約 ${fill} 次。`),TZ.some(t=>blames(t.a))&&h("p",{},`有 ${TZ.filter(t=>blames(t.a)).length} 次把原因放在別人或環境，沒有提到自己做了什麼。這是外控的說法，下次先講你能控制的部分。這只看用字，不代表你的個性。`)));
+  if(TZ.length)top.push(h("h2",{},"說話狀況"),h("div",{cls:"card"},h("p",{},secZ>=5?`平均每分鐘 ${Math.round(n/secZ*60)} 字。一般口語大約 180 到 240 字，太快會聽不清楚。`:"這場多為打字，沒有語速資料。"),((G)=>G.length>0&&h("p",{},`題目念完到你開始回答，平均 ${(sum(G,"gap")/G.length).toFixed(1)} 秒，最久 ${Math.max(...G.map(t=>t.gap))} 秒。`+(G.some(t=>t.gap>5)?"超過 5 秒容易讓人覺得你沒準備，先說一句「我想一下最接近的例子」。":"反應時間沒有問題。")+"（5 秒是本 App 訂的）"))(TZ.filter(t=>t.gap>=0&&!t.lim)),h("p",{},`口頭禪（然後、就是、那個、其實等）約 ${fill} 次。`),TZ.some(t=>blames(t.a))&&h("p",{},`有 ${TZ.filter(t=>blames(t.a)).length} 次把原因放在別人或環境，沒有提到自己做了什麼。這是外控的說法，下次先講你能控制的部分，再說明當時為什麼那樣判斷。單純找理由，補不回別人對你能力的評價。這只看用字，不代表你的個性。`)));
   const mine=store.get("stories",{});
   const ty=TZ.map(t=>answerType(t.a)),cnt=Object.keys(ATYPES).map(k=>[k,ty.filter(x=>x.k===k).length]).filter(x=>x[1]);
   if(cnt.length)top.push(h("h2",{},"你的回答方式"),h("div",{cls:"card"},cnt.map(([k,c])=>h("p",{},h("b",{},`${ATYPES[k][0]} ${c} 次`),"　"+ATYPES[k][1])),h("p",{cls:"mute"},"經驗題最好講成完整故事。這是依用字粗略分類，可能分錯。")));
@@ -490,8 +508,16 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
   const post=r.post||{anx:0,conf:0},pre=r.pre||{},say=moodNote(pre,post);
   top.push(h("h2",{},"練完的感覺"),h("div",{cls:"card"},moodPick(post,(k,v)=>{const L=store.get("log",[]),x=L.find(y=>y.id===id);if(x){x.post={...post,[k]:v};store.set("log",L);}redraw();}),
     MOOD.map(([k,n,o])=>pre[k]&&post[k]?h("p",{},`${n}：開始前「${o[pre[k]-1]}」，現在「${o[post[k]-1]}」`):null),say&&h("p",{},say),h("p",{cls:"mute"},"只存在這個瀏覽器，不會傳給 AI，也不是心理測驗。")));
+  // 他心裡的尺：每題一張
+  {const by={},who1=t=>r.members?r.members.find(m=>t.by===`${m.name}（${m.style}）`)||{}:r.std?{}:{ind:r.ind};T.forEach(t=>{(by[t.qi]=by[t.qi]||[]).push(t);});
+   each.push(h("h2",{},"他心裡的尺"),h("p",{cls:"mute"},"每題滿分 5 分，追問一起算。3 分是可以接受。"),h("div",{cls:"card"},Object.values(by).map(L=>{const q=qOf(L[0]),m=markQ(L,q,who1(L[0]));return h("div",{cls:"qa"},h("b",{},L[0].q),
+     h("p",{cls:"mk"},h("b",{cls:m.his>=3?"":"no"},`他心裡給 ${m.his} 分`),m.his!==m.pub?`　共用的尺是 ${m.pub} 分`:""),h("p",{},"「"+m.thought+"」"),m.note&&h("p",{},"理由："+m.note),m.why.length>0&&h("p",{cls:"mute"},m.why.join("，")+"。"),m.lack&&h("p",{},"想再高一點，要補："+m.lack+"。"),
+     L.some(t=>humble(t.q,t.a))&&h("p",{},"「太認真、完美主義」聽起來像在誇自己，反而讓人覺得不真誠。"),
+     !r.std&&L[0].qi!==undefined&&btn("這題再答一次",()=>startInterview([q||{id:L[0].qid||"",c:"",q:L[0].q,k:[],f:[],...(L[0].lang?{lang:"en"}:{})}],false,false,{pub:m.pub,q:L[0].q}),"btn sub"),
+     h("details",{},h("summary",{},"看這題的尺"),h("p",{},"他想看："+m.want+"。"),[1,3,5].map((n,i)=>h("p",{cls:"mute"},n+" 分："+m.a[i]+"。"))));})),
+     h("p",{cls:"mute"},(r.std||!T.some(t=>t.mk)?"離線時依用字判斷，可能差一級。":"有接 AI 的題目，是 AI 扮演的面試官當場打的分。")+"每一級的說明是本 App 依題型訂的，參考定錨評量的做法。"));}
   each.push(h("h2",{},"逐字稿與要點"),h("div",{cls:"card"},T.map(t=>{const q=qOf(t),first=!shown.has(t.q);shown.add(t.q);
-    return h("div",{cls:"qa"},h("p",{cls:"who"},t.by),h("pre",{},t.ask),h("p",{cls:"who"},"你"+(t.lim?`（限時 ${t.lim/60} 分鐘${t.out?"，時間到被停止":""}）`:"")),h("pre",{},t.a),q&&q.pv&&first&&h("p",{cls:"mute"},q.n),t.lim&&t.out&&h("p",{},"時間到還沒講完。先講結論和一件最相關的事，其他放後面。"),t.lang?h("p",{cls:"mute"},(c=>{const m=ENGC.filter(x=>!c[x[0]]).map(x=>x[1]);return m.length?"還沒做到："+m.join("、"):"四項都有做到";})(engCheck(t.a,t.sit))):h("p",{cls:"mute"},(x=>ATYPES[x.k][0]+(x.miss.length?"，可以補："+x.miss.join("、"):""))(answerType(t.a))),(z=>z&&h("p",{},"可以改用你的故事：「"+z.name+"」，"+mine[z.id].a.trim()))(answeredWell(t.a,tl(t))?null:storyFor(q,mine)),first&&q&&(q.k||[]).length?h("details",{},h("summary",{},"這一題的要點"+(q.sm?"和說法":"")),q.zh&&h("p",{},q.zh),q.sm&&h("p",{},"可以這樣說："+q.sm),q.k.map(k=>h("label",{cls:"switch"},k,h("input",{type:"checkbox"})))):null);})));
+    return h("div",{cls:"qa"},h("p",{cls:"who"},t.by),h("pre",{},t.ask),h("p",{cls:"who"},"你"+(t.lim?`（限時 ${t.lim/60} 分鐘${t.out?"，時間到被停止":""}）`:"")+(t.ed?"（改過聽寫）":"")),FX===t?[fxE=h("textarea",{"aria-label":"更正聽寫",maxlength:"6000",value:t.a}),h("p",{cls:"mute"},"只改聽錯的字，不要補沒說過的內容，分數才準。"),btn("存起來，重新算分",()=>fixText(id,T.indexOf(t),fxE.value),"btn sub"),btn("取消",()=>{FX=null;FXK="";redraw();},"link")]:[h("pre",{},t.a),btn("聽寫錯了，改一下",()=>{FX=t;FXK=id+"-"+T.indexOf(t);redraw();},"link")],q&&q.pv&&first&&h("p",{cls:"mute"},q.n),t.lim&&t.out&&h("p",{},"時間到還沒講完。先講結論和一件最相關的事，其他放後面。"),t.lang?h("p",{cls:"mute"},(c=>{const m=ENGC.filter(x=>!c[x[0]]).map(x=>x[1]);return m.length?"還沒做到："+m.join("、"):"四項都有做到";})(engCheck(t.a,t.sit))):h("p",{cls:"mute"},(x=>ATYPES[x.k][0]+(x.miss.length?"，可以補："+x.miss.join("、"):""))(answerType(t.a))),(z=>z&&h("p",{},"可以改用你的故事：「"+z.name+"」，"+mine[z.id].a.trim()))(answeredWell(t.a,tl(t))?null:storyFor(q,mine)),first&&q&&(q.k||[]).length?h("details",{},h("summary",{},"這一題的要點"+(q.sm?"和說法":"")),q.zh&&h("p",{},q.zh),q.sm&&h("p",{},"可以這樣說："+q.sm),q.k.map(k=>h("label",{cls:"switch"},k,h("input",{type:"checkbox"})))):null);})));
   if(!who.length)who.push(h("p",{cls:"mute"},"這場沒有設定面試官的特性。"));
   out.push({top,each,who}[repTab],btn("再練一場",()=>go("home")),btn("分享逐字稿",()=>{const t=T.map(x=>`${x.by}：${x.ask}\n我：${x.a}`).join("\n\n")+(a?"\n\n講評："+a.summary:"");N?N.share(t):toast("這個瀏覽器無法使用這個功能");},"btn sub"),
     btn("刪除這筆紀錄",()=>{if(confirm("確定刪除這筆紀錄？")){store.set("log",store.get("log",[]).filter(x=>x.id!==id));go("log");}},"btn warn"));

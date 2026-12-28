@@ -84,8 +84,13 @@ window.BANK3 = [
 ["rel","e","以前的公司是這樣做，這裡不是。你會怎麼開口建議？",["先照這裡的做法做一段時間","用一個實際問題來談，不說以前比較好","提小範圍試做"],["同事說「那你回去啊」呢？","你是不是還很想念以前的公司？"],"Your old company did it differently. How would you suggest a change here?"],
 ["rel","","說一次你和同事因為工作吵起來。是誰先讓步？",["講事情，不講人品","說自己做了什麼來收尾","說現在會怎麼做"],["如果對方不肯道歉呢？","主管知道這件事嗎？"],"Tell me about a time you argued with a coworker about work. Who gave in first?"],
 ["rel","","兩件工作的期限撞在一起，兩位同事都說你答應過他。你怎麼收拾？",["先承認自己沒排好","三個人一起重新排時間","之後答應前先看行事曆"],["兩個都不讓呢？","你為什麼會兩邊都答應？"],"Two deadlines are on the same day, and two coworkers both say you promised. How do you fix it?"],
-["att","","會議九點開始，你會幾點到？其他人都遲到，你怎麼辦？",["提早到並檢查設備","準時開始或請示主席","先把會議資料傳給遲到的人"],["主席自己遲到呢？","每次都這樣，你會建議什麼？"],"A meeting starts at nine. When do you arrive, and what do you do if the others are late?"]
+["att","","會議九點開始，你會幾點到？其他人都遲到，你怎麼辦？",["提早到並檢查設備","準時開始或請示主席","先把會議資料傳給遲到的人"],["主席自己遲到呢？","每次都這樣，你會建議什麼？"],"A meeting starts at nine. When do you arrive, and what do you do if the others are late?"],
+// ── 1.9.1 缺點與被質疑
+["att","","你最大的缺點是什麼？它在工作上造成過什麼麻煩？",["缺點要真實，但不致命","舉一件真的發生過的事","說你現在怎麼改，做到哪裡"],["這聽起來像優點，再說一個。","那你現在完全改好了嗎？"],"What is your biggest weakness? What problem has it caused at work?"],
+["att","","如果請以前的同事說你一個缺點，他會說什麼？",["挑一個他真的提過的","不要抱怨同事","說你聽完做了什麼改變"],["他說得對嗎？","你當時的反應是什麼？"],"If I asked a former co-worker to name one weakness of yours, what would they say?"],
+["press","","你剛才的回答有點像在找理由，你自己覺得呢？",["先承認對方的感受","說明當時為什麼那樣判斷","最後說現在會怎麼做"],["所以是你的問題，還是別人的問題？","同樣的事再來一次，你會怎麼做？"],"Your answer sounded a little like an excuse. What do you think?"],
+["press","","你說的這個缺點，正好是這份工作最需要的能力，那我為什麼要用你？",["不否認缺點","說目前補到什麼程度","給一個能查證的例子"],["那段補強期間，誰來幫你收尾？","你要多久才能獨立作業？"],"The weakness you mentioned is exactly what this job needs. So why should we hire you?"],
 ];
-(function(){const NOTE={"1":"這是私人問題。可以一句話帶過，也可以不回答，再把話題帶回工作。","2":"這題多半跟工作無關。《就業服務法》第 5 條規定，雇主不能違反你的意思，要你提供不是就業所需的隱私資料，也不能用星座、血型、婚姻等理由歧視求職人。你可以平和地說「這部分屬於我的隱私」，再回到工作。"};
+(function(){const NOTE={"1":"這是私人問題。可以一句話帶過，也可以不回答，或反問「您是想了解我能不能配合加班嗎」，再把話題帶回工作。","2":"這題多半跟工作無關。《就業服務法》第 5 條規定，雇主不能違反你的意思，要你提供不是就業所需的隱私資料，也不能用星座、血型、婚姻等理由歧視求職人。你可以平和地說「這部分屬於我的隱私」，再回到工作。"};
  window.BANK3_Q=BANK3.map((a,i)=>{const t=a[1].split(" "),pv=t.includes("2")?2:t.includes("1")?1:0;
   return {id:"d"+(i+1),c:a[0],r:t.includes("j")?"project":"both",d:2,q:a[2],k:a[3],f:a[4],eq:a[5],pv,n:pv?NOTE[pv]:undefined,ex:t.includes("n")?"n":t.includes("e")?"e":undefined,src:t.includes("r")?"real":undefined};});})();
