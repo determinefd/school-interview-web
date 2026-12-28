@@ -9,7 +9,7 @@
   const K="k_",mem={};
   const getKey=p=>{if(mem[p])return mem[p];try{return sessionStorage.getItem(K+p)||"";}catch(e){return "";}};
   const setKey=(p,v)=>{mem[p]=v;try{v?sessionStorage.setItem(K+p,v):sessionStorage.removeItem(K+p);}catch(e){}};
-  const NAME={gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI"};
+  const NAME={mine:"私人雲端",gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI"};
   function keyDialog(p){
     const el=(t,o,...k)=>{const e=document.createElement(t);Object.assign(e,o);e.append(...k);return e;};
     const back=document.activeElement,box=el("div",{className:"dlg"}),inp=el("input",{type:"password",id:"apikey",autocomplete:"off",spellcheck:false,placeholder:"貼上你的 API 金鑰"});
@@ -20,14 +20,14 @@
       el("p",{className:"mute",textContent:"費用由該服務向你收取。請先在它的後台設定費用上限，也不要在公用電腦輸入。"}),
       el("label",{className:"f",htmlFor:"apikey",textContent:"API 金鑰"}),inp,el("p",{}),
       el("div",{className:"row"},el("button",{type:"button",className:"btn sub",textContent:"取消",onclick:close}),el("button",{type:"submit",className:"btn",textContent:"儲存金鑰"})));
-    form.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(!/^[\x21-\x7e]{10,400}$/.test(v)){say("金鑰格式不對，請重新複製，不要有空格");return;}
+    form.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(p==="mine"&&!/^iv-[A-Za-z0-9]{40}$/.test(v)){say("這不是通行碼。通行碼是 iv- 開頭，登記碼不能用來登入");return;}if(!/^[\x21-\x7e]{10,400}$/.test(v)){say("金鑰格式不對，請重新複製，不要有空格");return;}
       setKey(p,v);close();send({type:"key",text:"金鑰已放進這個分頁，關掉分頁就會清除"});};
     box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label",NAME[p]+" 金鑰");
     box.onkeydown=e=>{if(e.key==="Escape")close();if(e.key==="Tab"){const f=[...box.querySelectorAll("input,button")],i=f.indexOf(document.activeElement);if(e.shiftKey&&i===0){e.preventDefault();f[f.length-1].focus();}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus();}}};
     box.append(form);document.body.append(box);inp.focus();
   }
-  // ── AI：網址寫死，頁面的安全規則也只允許這三個網址
-  const G="https://generativelanguage.googleapis.com/v1beta",C="https://api.anthropic.com/v1",O="https://api.openai.com/v1";
+  // ── AI：網址寫死，頁面的安全規則也只允許這四個網址
+  const G="https://generativelanguage.googleapis.com/v1beta",C="https://api.anthropic.com/v1",O="https://api.openai.com/v1",M="https://interview-ai.salun-window.workers.dev/v1";
   class Fail extends Error{}
   async function http(p,url,body){
     const key=getKey(p);if(!key)throw new Fail("請先到設定輸入金鑰");
@@ -55,9 +55,10 @@
     if(p==="gemini"){const r=await http(p,G+"/models/"+model+":generateContent",{systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:Array.isArray(m.content)?m.content:[{text:m.content}]})),generationConfig:{maxOutputTokens:max*2}});
       const c=(r.candidates||[])[0],ps=c&&c.content&&c.content.parts||[];return need(ps.filter(x=>!x.thought).map(x=>x.text||"").join(""));}
     if(p==="claude"){const r=await http(p,C+"/messages",{model,max_tokens:max*2,system:sys,messages:msgs});return need((r.content||[]).filter(x=>x.type==="text").map(x=>x.text).join(""));}
-    const r=await http(p,O+"/chat/completions",{model,max_completion_tokens:max*2,messages:[{role:"system",content:sys}].concat(msgs)});const m=((r.choices||[])[0]||{}).message;return need(m&&m.content);
+    const r=await http(p,(p==="mine"?M:O)+"/chat/completions",{model,max_completion_tokens:max*2,messages:[{role:"system",content:sys}].concat(msgs)});const m=((r.choices||[])[0]||{}).message;return need(m&&m.content);
   }
   async function models(p){
+    if(p==="mine")return ["gemma-4"];
     if(!NAME[p])throw new Fail("網頁版不支援這個服務");
     if(p==="gemini")return ((await http(p,G+"/models?pageSize=200")).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/","")).filter(n=>n.startsWith("gemini")&&!/(tts|image|audio|live|embedding|robotics|computer)/.test(n));
     const d=((await http(p,p==="claude"?C+"/models?limit=100":O+"/models")).data||[]).map(m=>m.id);
@@ -131,5 +132,5 @@
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
     speak,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.10 網頁版"};
+    version:()=>"1.11 網頁版"};
 })();

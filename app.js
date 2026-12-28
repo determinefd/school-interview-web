@@ -41,6 +41,7 @@ window.onBack=()=>{ // 回傳 true 代表已處理
   return false;};
 function native(fn,...a){return new Promise((res,rej)=>{if(!N)return rej(new Error("這個瀏覽器無法使用這個功能"));const id=++seq;waits[id]={res,rej};N[fn](id,...a);});}
 const prov=()=>S.provider==="azure"?"azure:"+S.azRes.trim().toLowerCase():S.provider;
+if(!S.models.mine)S.models={...S.models,mine:"gemma-4"};   // 私人雲端的模型由伺服器決定
 const hasKey=()=>!!(N&&N.hasKey(S.provider));
 const aiReady=()=>hasKey()&&!!S.models[S.provider]&&(S.provider!=="azure"||!!S.azRes.trim());
 function takeQuota(){const d=new Date().toDateString();let u=store.get("usage",{d,n:0});if(u.d!==d)u={d,n:0};if(u.n>=S.cap)throw new Error("今天的 AI 次數已達你設定的上限");u.n++;store.set("usage",u);}
@@ -169,15 +170,17 @@ const VIEWS={
   L.map(r=>h("button",{type:"button",cls:"item",on:{click:()=>go("rep",r.id)}},`${r.std?"固定題檢測":persona(r.persona).name} · ${r.role==="project"?"專案助理":"行政助理"}`,h("span",{cls:"mute"},new Date(r.id).toLocaleString("zh-TW",{dateStyle:"medium",timeStyle:"short"})+`，回答 ${r.turns.length} 次`+(f=>f?`，${f.total} 分`:"")(scoreOf(r))+(r.ai?"，已講評":"")+(r.pre&&r.post&&r.pre.anx&&r.post.anx?`，緊張 ${r.pre.anx}→${r.post.anx}`:"")+(r.pre&&r.post&&r.pre.conf&&r.post.conf?`，信心 ${r.pre.conf}→${r.post.conf}`:"")))),
   L.length>0&&btn("清除全部紀錄",()=>{if(confirm("確定清除全部練習紀錄和複習清單？清除後無法復原。")){store.set("log",[]);store.set("due",[]);store.set("draft",null);render();}},"btn warn")];},
  rep(){return reportView(arg);},reflect(){return reflectView(arg);},talk(){return talkView();},backup(){return backupView();},
- set(){const K=hasKey(),provs={gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI"},az=S.provider==="azure",VK=!!(N&&N.hasKey("azspeech"));const u=store.get("usage",{d:"",n:0});
+ set(){const K=hasKey(),provs={gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI",mine:"私人雲端"},az=S.provider==="azure",VK=!!(N&&N.hasKey("azspeech"));const u=store.get("usage",{d:"",n:0});
   const list=store.get("modelList",{})[S.provider]||[];
   return [h("h1",{},"設定"),h("h2",{},"AI 面試官"),h("p",{},"使用你自己的 API 金鑰，費用由該服務向你收取。金鑰只留在這個分頁，關掉就消失。它會直接傳給你選的 AI 服務，網站主人收不到。"),
    chips(Object.entries(provs),S.provider,v=>setv("provider",v)),h("p",{},""),
    az&&[line("資源名稱","azRes","網址 https:// 後面、.openai.azure.com 前面那段",64),h("label",{cls:"f",for:"azd"},"部署名稱"),h("input",{id:"azd",type:"text",placeholder:"你在 Azure 建立的模型部署名稱",maxlength:"100",value:S.models.azure||"",on:{input:e=>{S.models.azure=e.target.value.trim();save();}}})],
+   S.provider==="mine"&&[h("div",{cls:"notice"},h("b",{},"要有主人核准的通行碼才能用"),h("p",{},"沒有通行碼的人，請改用上面其他服務和自己的金鑰。"),h("p",{},"這裡用的是開源模型 Gemma 4，放在主人的 Cloudflare 帳號。你的回答會經過那個帳號處理，程式不記錄內容。每天有用量上限，用完隔天恢復。")),
+    !K&&btn("申請通行碼",makeCode,"btn sub"),!K&&NEWCODE&&h("div",{cls:"card"},h("b",{},"1. 通行碼，自己收好，不要給任何人"),h("textarea",{id:"nc",readonly:"",rows:"2",value:NEWCODE.code}),h("p",{cls:"mute"},"只顯示這一次。建議存進密碼管理工具。"),h("b",{},"2. 登記碼，傳給主人核准"),h("textarea",{id:"nh",readonly:"",rows:"3",value:NEWCODE.hash}),h("p",{cls:"mute"},"登記碼算不回通行碼，傳出去沒關係。"),h("b",{},"3. 核准後，按下面的「輸入金鑰」貼上通行碼"))],
    h("p",{},"金鑰：",h("b",{},K?"已設定":"尚未設定")),
    h("div",{cls:"row"},btn(K?"更換金鑰":"輸入金鑰",()=>N?N.askKey(S.provider):toast("這個瀏覽器無法使用這個功能"),K?"btn sub":"btn"),K&&btn("刪除金鑰",()=>{if(confirm("確定從這個分頁刪除金鑰？")){N.clearKey(S.provider);render();}},"btn warn")),
-   K&&az&&[h("p",{},""),btn("測試連線",testAI,"btn sub",{id:"ta"})],
-   K&&!az&&[h("p",{},""),btn(list.length?"重新讀取模型清單":"第二步：讀取可用模型",loadModels,list.length?"btn sub":"btn",{id:"lm"}),
+   K&&(az||S.provider==="mine")&&[h("p",{},""),btn("測試連線",testAI,"btn sub",{id:"ta"})],
+   K&&!az&&S.provider!=="mine"&&[h("p",{},""),btn(list.length?"重新讀取模型清單":"第二步：讀取可用模型",loadModels,list.length?"btn sub":"btn",{id:"lm"}),
     list.length>0&&[h("label",{cls:"f",for:"md"},"使用的模型"),h("select",{id:"md",on:{change:e=>{S.models[S.provider]=e.target.value;save();}}},list.map(m=>{const o=h("option",{value:m},m);if(m===S.models[S.provider])o.selected=true;return o;})),h("p",{cls:"mute"},"名稱有 flash、haiku、mini 的通常較快也較便宜，適合口試對話。"),
     btn("測試連線",testAI,"btn sub",{id:"ta"})]],
    h("label",{cls:"f",for:"cap"},"每天最多呼叫 AI"),h("select",{id:"cap",on:{change:e=>{S.cap=+e.target.value;save();}}},[60,120,300].map(n=>{const o=h("option",{value:n},n+" 次");if(n===S.cap)o.selected=true;return o;})),h("p",{cls:"mute"},`今天已用 ${u.d===new Date().toDateString()?u.n:0} 次`),
@@ -237,6 +240,11 @@ async function loadModels(){const b=$("lm");b.disabled=true;b.textContent="讀�
     if(!l.includes(S.models[S.provider])){const like={gemini:/^gemini-[\d.]+-flash$/,claude:/haiku|sonnet/,openai:/mini$/}[S.provider];S.models[S.provider]=l.filter(m=>like.test(m)).sort((a,b)=>b.localeCompare(a,"en",{numeric:true}))[0]||l[0];save();}
     toast("已讀取模型清單");}catch(e){toast(e.message);}
   if(view==="set")setv("provider",S.provider);}
+// 通行碼在這個裝置上產生，只有指紋（登記碼）會交給主人
+let NEWCODE=null;
+async function makeCode(){if(!window.crypto||!crypto.subtle)return toast("這個裝置不支援，請用電腦或新版瀏覽器打開網頁版申請");
+  const A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";let c="iv-";while(c.length<43){const b=crypto.getRandomValues(new Uint8Array(64));for(const x of b)if(x<A.length*4&&c.length<43)c+=A[x%A.length];}
+  const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c));NEWCODE={code:c,hash:[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")};if(view==="set")redraw();}
 async function testAI(){const b=$("ta");b.disabled=true;b.textContent="連線中……";try{await ai("只回覆：連線成功",[{role:"user",content:"測試"}],1024);toast("連線成功，可以開始口試");}catch(e){toast(e.message);}if(view==="set")render();}
 
 // ── 職缺連結：在獨立視窗打開網頁，由使用者按下後才讀取文字
@@ -261,6 +269,7 @@ async function importResume(){
   try{
     const r=JSON.parse(await native("pickResume"));let t=r.text;
     if(r.mime){
+      if(S.provider==="mine")throw new Error("私人雲端不讀 PDF 和照片，請改用 Word 檔，或直接貼上文字");
       if(!aiReady())throw new Error("PDF 和照片需要先到設定接上 AI。也可以改用 Word 檔，或直接貼上文字");
       if(!confirm("PDF 和照片沒辦法先遮，會整份傳給你選的 AI 服務，包含照片、聯絡資料，還有推薦人等其他人的資料。\n\n如果裡面有別人的個資，請按取消，改用 Word 檔或貼上文字，會先遮掉再用。\n\n確定要整份傳出去嗎？"))return;
       setBusy("AI 正在讀履歷……");takeQuota();
