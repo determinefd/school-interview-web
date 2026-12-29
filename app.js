@@ -31,7 +31,7 @@ window.onNative=m=>{
   else if(m.type==="ttsDone"){if(m.id===speakId&&speakDone){const f=speakDone;speakDone=null;f();}}
   else if(m.type==="ttsMissing"&&m.text==="en"){if(IV&&IV.last)IV.say.textContent=IV.last;if(!enWarned){enWarned=true;toast("沒有英文語音，請看文字作答，或換一個瀏覽器");}}
   else if(m.type==="ttsMissing"){if(IV&&IV.last)IV.say.textContent=IV.last;if(!ttsWarned){ttsWarned=true;toast("這個裝置沒有中文語音，請看文字作答");}}
-  else if(m.type==="ttsFail")toast(m.text);
+  else if(m.type==="ttsFail"){if(S.voice==="yating")ytFail++;toast(m.text+(S.voice==="yating"&&ytFail===2?"。連續兩次失敗，先改用內建語音":""));}
   else if(m.type==="key"){render();toast(m.text);}
   else if(onSpeech)onSpeech(m);
 };
@@ -67,11 +67,15 @@ let speakId=0,sayTok=0;
 // 同一個人說中文和英文，聲音的性別要一致
 const EN_VOICE={"zh-TW-YunJheNeural":"en-US-GuyNeural","zh-TW-HsiaoChenNeural":"en-US-JennyNeural","zh-TW-HsiaoYuNeural":"en-US-AriaNeural"};
 // 中英夾雜時分段，中文用中文的聲音、英文用英文的聲音
-async function speak(text,p){stopSpeak();const tok=sayTok,L=langSegs(text);for(const g of L.length?L:[{lang:"",text}]){if(tok!==sayTok)return;await speakOne(g.text,p,g.lang);}}
+let ytFail=0;const ytReady=()=>S.voice==="yating"&&ytFail<2&&!!(N&&N.speakYating&&N.hasKey("yating"));
+// 雅婷會中英夾雜，不用分段；太長才切開。送出前先遮個資。連續失敗兩次，這次開啟期間就改用內建語音
+async function speak(text,p){stopSpeak();const tok=sayTok;if(ytReady()){for(const x of ytSplit(mask(text))){if(tok!==sayTok)return;await speakOne(x,p,ytReady()?"yt":/[\u4e00-\u9fff]/.test(x)?"":"en");}return;}
+  const L=langSegs(text);for(const g of L.length?L:[{lang:"",text}]){if(tok!==sayTok)return;await speakOne(g.text,p,g.lang);}}
 function speakOne(text,p,lang){return new Promise(res=>{if(!N){setTimeout(res,30);return;}
   const id=++speakId;let t;speakDone=()=>{clearTimeout(t);res();};
-  t=setTimeout(()=>{if(id===speakId&&speakDone){speakDone=null;res();}},4000+text.length*(lang?160:450));
+  t=setTimeout(()=>{if(id===speakId&&speakDone){speakDone=null;res();}},4000+text.length*(lang&&lang!=="yt"?160:450)+(lang==="yt"||S.voice==="azure"?24000:0));
   const who=PERSONAS.findIndex(x=>x.id===p.id);
+  if(lang==="yt"){const y=ytParams(p,p.rate*S.speed,p.mood,who);const u=store.get("ytUse",{d:"",n:0}),d=new Date().toDateString();store.set("ytUse",{d,n:(u.d===d?u.n:0)+ytUnits(text)});return N.speakYating(id,text,y.model,y.speed,y.pitch,y.energy,p.pitch,p.rate*S.speed,who);}
   if(lang&&N.speakEn){const rate=Math.min(1.05,p.rate)*S.speed;
     if(S.voice==="azure"&&S.azRegion.trim()&&N.hasKey("azspeech"))return N.speakAzure(id,text,p.pitch,rate,who,EN_VOICE[p.voice]||"en-US-JennyNeural",S.azRegion.trim().toLowerCase());
     return N.speakEn(id,text,p.pitch,rate,who);}
@@ -206,7 +210,12 @@ const VIEWS={
    S.provider==="mine"&&K&&[mineOut()?swapCard():quotaBar(),h("h2",{},"我每天最多用多少"),chips([[25,"四分之一"],[50,"一半"],[75,"四分之三"],[100,"全部"]],S.minePct||100,v=>{store.set("mineOut","");setv("minePct",v);}),h("p",{cls:"mute"},QT?`目前設定${games(mineLimit())}。達到後會停用雲端，提醒你換自己的金鑰。`:"達到後會停用雲端，提醒你換自己的金鑰。")],
    S.provider!=="mine"&&[h("label",{cls:"f",for:"cap"},"每天最多呼叫 AI"),h("select",{id:"cap",on:{change:e=>{S.cap=+e.target.value;save();}}},[60,120,300].map(n=>{const o=h("option",{value:n},n+" 次");if(n===S.cap)o.selected=true;return o;})),h("p",{cls:"mute"},`今天已用 ${u.d===new Date().toDateString()?u.n:0} 次`)],
    h("h2",{},"口試畫面"),h("label",{cls:"switch"},"顯示面試官說的文字",h("input",{type:"checkbox",checked:S.subtitle,on:{change:e=>{S.subtitle=e.target.checked;save();}}})),h("p",{cls:"mute"},"關掉後只能用聽的，更接近真實口試。"),
-   h("h2",{},"面試官的聲音"),chips([["phone","瀏覽器內建"]],S.voice,v=>setv("voice",v)),
+   h("h2",{},"面試官的聲音"),chips([["phone","瀏覽器內建"],["yating","雅婷（台灣口音）"]],S.voice,v=>{ytFail=0;setv("voice",v);}),
+   S.voice==="yating"&&(()=>{const yk=!!(N&&N.hasKey("yating")),u=store.get("ytUse",{d:"",n:0}),n=u.d===new Date().toDateString()?u.n:0;return [h("p",{},"雅婷智慧金鑰：",h("b",{},yk?"已設定":"尚未設定")),btn(yk?"更換雅婷金鑰":"輸入雅婷金鑰",()=>{ytFail=0;N?N.askKey("yating"):toast("這個瀏覽器無法使用這個功能");},"btn sub"),
+     yk&&btn("試聽",()=>{ytFail=0;speak("您好，請先簡單介紹一下自己，並說明為什麼想來我們學校。",PERSONAS[0]);},"btn sub"),yk&&btn("刪除雅婷金鑰",()=>{if(confirm("確定刪除雅婷金鑰？")){N.clearKey("yating");render();}},"btn warn"),
+     h("p",{},`今天送出 ${n} 個計費字元，最多約 NT$${ytCost(n)}。`),
+     h("p",{cls:"mute"},"到 developer.yating.tw 註冊就能拿到金鑰，官網寫新會員送等值 NT$1,000 的點數，用完要自己付費。中文一個字算 2 個字元，實際扣多少以雅婷的後台為準。"),
+     h("p",{cls:"mute"},"委員說的話會傳給雅婷智慧轉成語音，裡面可能提到你的回答；姓名、電話和信箱會先遮掉。它沒有生氣或不耐煩的選項，App 用語速、音調和力度表現心情。連不上時改用內建語音。")];})(),
    S.voice==="azure"&&[line("語音資源的地區","azRegion","例：eastasia",30),h("p",{},"語音金鑰：",h("b",{},VK?"已設定":"尚未設定")),btn(VK?"更換語音金鑰":"輸入語音金鑰",()=>N?N.askKey("azspeech"):toast("這個瀏覽器無法使用這個功能"),"btn sub"),VK&&btn("刪除語音金鑰",()=>{if(confirm("確定從這支手機刪除語音金鑰？")){N.clearKey("azspeech");render();}},"btn warn"),
      h("p",{cls:"mute"},"面試官說的話會傳到 Azure 轉成語音，費用由 Azure 向你收取。連不上時自動改用手機內建語音。")],
    h("h2",{},"說話速度"),chips([[.8,"慢"],[1,"正常"],[1.2,"快"]],S.speed,v=>setv("speed",v)),h("p",{},""),btn("試聽聲音",()=>{const s=persona("warm");speak("你好，我是今天的面試官。聽得到我的聲音嗎？",s);},"btn sub"),
@@ -366,7 +375,7 @@ async function interviewer(text,sp,voice){const v=IV;ivState("talk");v.seal.text
   const M=v.minds[sp.name],P=M&&!v.std?pressure(M,sp,lvOf(v,sp)):{rate:1,pause:0};
   // 停頓時畫面會寫出他在做什麼，免得以為當機
   if((P.pause||P.brk)&&v.turns.length){const keep=v.say.textContent;v.say.textContent=P.brk?pick(BREAKS):pick(PAUSES);await new Promise(f=>setTimeout(f,P.pause||1100));if(IV!==v||!v.alive)return;v.say.textContent=keep;}
-  await speak(voice||text,P.rate===1?sp:{...sp,rate:sp.rate*P.rate});if(IV===v&&v.alive&&v.state==="talk"){ivState("ready");v.rd=Date.now();}}
+  await speak(voice||text,{...sp,rate:sp.rate*P.rate,mood:M?M.m:undefined});if(IV===v&&v.alive&&v.state==="talk"){ivState("ready");v.rd=Date.now();}}
 function toggleMic(){const v=IV;if(v.state==="talk"){v.jump=!!N;stopSpeak();return;}
   if(v.state==="ready"){if(!N)return toast("這個瀏覽器不能語音輸入，請直接打字");rec();}
   else if(v.state==="rec"){submit();}}

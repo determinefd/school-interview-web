@@ -15,23 +15,24 @@ if(window.top!==window.self){
   const getKey=p=>{if(mem[p])return mem[p];try{return sessionStorage.getItem(K+p)||"";}catch(e){return "";}};
   const setKey=(p,v)=>{mem[p]=v;try{v?sessionStorage.setItem(K+p,v):sessionStorage.removeItem(K+p);}catch(e){}};
   const NAME={mine:"私人雲端",gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI"};
+  const LABEL={...NAME,yating:"雅婷智慧"};
   function keyDialog(p){
     const el=(t,o,...k)=>{const e=document.createElement(t);Object.assign(e,o);e.append(...k);return e;};
     const back=document.activeElement,box=el("div",{className:"dlg"}),inp=el("input",{type:"password",id:"apikey",autocomplete:"off",spellcheck:false,placeholder:"貼上你的 API 金鑰"});
     const close=()=>{inp.value="";box.remove();if(back&&back.focus)back.focus();};
     const form=el("form",{className:"card"},
-      el("b",{textContent:NAME[p]+" 金鑰"}),
-      el("p",{textContent:"金鑰只留在這個分頁，關掉就消失。它會從你的瀏覽器直接傳給 "+NAME[p]+"，網站主人收不到。"}),
+      el("b",{textContent:LABEL[p]+" 金鑰"}),
+      el("p",{textContent:"金鑰只留在這個分頁，關掉就消失。它會從你的瀏覽器直接傳給 "+LABEL[p]+"，網站主人收不到。"}),
       el("p",{className:"mute",textContent:"費用由該服務向你收取。請先在它的後台設定費用上限，也不要在公用電腦輸入。"}),
       el("label",{className:"f",htmlFor:"apikey",textContent:"API 金鑰"}),inp,el("p",{}),
       el("div",{className:"row"},el("button",{type:"button",className:"btn sub",textContent:"取消",onclick:close}),el("button",{type:"submit",className:"btn",textContent:"儲存金鑰"})));
     form.onsubmit=e=>{e.preventDefault();const v=inp.value.trim();if(p==="mine"&&!/^iv-[A-Za-z0-9]{40}$/.test(v)){say("這不是通行碼。通行碼是 iv- 開頭，登記碼不能用來登入");return;}if(!/^[\x21-\x7e]{10,400}$/.test(v)){say("金鑰格式不對，請重新複製，不要有空格");return;}
       setKey(p,v);close();send({type:"key",text:"金鑰已放進這個分頁，關掉分頁就會清除"});};
-    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label",NAME[p]+" 金鑰");
+    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label",LABEL[p]+" 金鑰");
     box.onkeydown=e=>{if(e.key==="Escape")close();if(e.key==="Tab"){const f=[...box.querySelectorAll("input,button")],i=f.indexOf(document.activeElement);if(e.shiftKey&&i===0){e.preventDefault();f[f.length-1].focus();}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus();}}};
     box.append(form);document.body.append(box);inp.focus();
   }
-  // ── AI：網址寫死，頁面的安全規則也只允許這四個網址
+  // ── AI：網址寫死，頁面的安全規則也只允許這些網址
   const G="https://generativelanguage.googleapis.com/v1beta",C="https://api.anthropic.com/v1",O="https://api.openai.com/v1",M="https://interview-ai.salun-window.workers.dev/v1";
   class Fail extends Error{}
   async function http(p,url,body){
@@ -130,6 +131,22 @@ if(window.top!==window.self){
       s.start();};
     try{start();}catch(e){r.over=true;rec=null;later({type:"speechErr",text:NOVOICE});}}
   function stopListen(){const r=rec;if(!r)return;r.stop=true;r.t=setTimeout(r.finish,1500);try{r.s.stop();}catch(e){r.finish();}}
+  // ── 雅婷語音：瀏覽器直接連雅婷，不經過別的伺服器。第一次點按時先啟用音訊，iPhone 才能自動播
+  const AC=window.AudioContext||window.webkitAudioContext;let actx=null,node=null;
+  const stopNode=()=>{if(node){const n=node;node=null;n.onended=null;try{n.stop();}catch(e){}}};
+  if(AC)document.addEventListener("click",()=>{if(!getKey("yating"))return;if(!actx)actx=new AC();if(actx.state!=="running")actx.resume();},true);
+  async function speakYating(id,text,model,speed,pitch,energy,p0,r0,who){const my=++turn;stopNode();if(synth)synth.cancel();
+    const a=new AbortController(),t=setTimeout(()=>a.abort(),20000);
+    try{if(!AC)throw new Fail("這個瀏覽器不能播放雅婷語音");if(!actx)actx=new AC();
+      const r=await fetch("https://tts.api.yating.tw/v2/speeches/short",{method:"POST",headers:{"content-type":"application/json",key:getKey("yating")},body:JSON.stringify({input:{text,type:"text"},voice:{model,speed,pitch,energy},audioConfig:{encoding:"LINEAR16",sampleRate:"22K"}}),signal:a.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store"});
+      if(r.status===401||r.status===403)throw new Fail("雅婷金鑰不正確，或點數用完了");if(r.status===422||r.status===429)throw new Fail("雅婷語音忙碌中");if(!r.ok)throw new Fail("雅婷語音連線失敗（"+r.status+"）");
+      const b=(await r.json()).audioContent;if(!b||b.length<100)throw new Fail("雅婷沒有回傳聲音");
+      const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+      const w=await new Promise((ok,no)=>actx.decodeAudioData(u.buffer,ok,no));if(my!==turn)return;
+      if(actx.state!=="running")await Promise.race([actx.resume(),new Promise(f=>setTimeout(f,800))]);if(my!==turn)return;if(actx.state!=="running")throw new Fail("瀏覽器擋住了聲音，請點一下畫面");
+      const n=node=actx.createBufferSource();n.buffer=w;n.connect(actx.destination);n.onended=()=>{if(node===n)node=null;if(my===turn)send({type:"ttsDone",id});};n.start();
+    }catch(e){if(my!==turn)return;send({type:"ttsFail",text:(e instanceof Fail?e.message:e.name==="AbortError"?"雅婷語音太久沒有回應":"連不上雅婷語音")+"，改用瀏覽器語音"});speak(id,text,p0,r0,who,!/[\u4e00-\u9fff]/.test(text));}
+    finally{clearTimeout(t);}}
   window.Native={
     hasKey:p=>!!getKey(p),askKey:keyDialog,clearKey:p=>setKey(p,""),
     callAI:(id,p,m,sys,msgs,max)=>reply(id,()=>chat(p,m,sys,JSON.parse(msgs),max)),
@@ -137,7 +154,7 @@ if(window.top!==window.self){
     listModels:(id,p)=>reply(id,async()=>JSON.stringify(await models(p))),
     openJob:id=>reply(id,()=>{throw new Fail("網頁版不能自動讀網址，請把公告內容貼到下面的「職缺說明」");}),
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
-    speak,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
+    speak,speakYating,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;stopNode();if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.15 網頁版"};
+    version:()=>"1.16 網頁版"};
 })();
