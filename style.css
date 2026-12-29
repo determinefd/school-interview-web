@@ -78,5 +78,6 @@ summary{cursor:pointer}
 .mk{font-size:18px}.mk b{color:var(--main)}.mk .no{color:var(--seal)}
 
 .ref p{overflow-wrap:anywhere}.ref a{color:var(--main)}
+.vid{margin:12px 0;text-align:center}.vid video{height:min(70vh,620px);aspect-ratio:9/16;max-width:100%;border-radius:12px;background:#0f1a1d}
 .dlg{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}.dlg .card{width:100%;max-width:440px;margin:0}
 .dlg input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:48px}

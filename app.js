@@ -37,6 +37,7 @@ window.onNative=m=>{
 };
 window.onBack=()=>{ // 回傳 true 代表已處理
   if(view==="iv"){leaveInterview();return true;}
+  if(view==="vid"&&arg){go("rep",arg);return true;}
   if(view!=="home"){go(backTo[view]||"home");return true;}
   return false;};
 function native(fn,...a){return new Promise((res,rej)=>{if(!N)return rej(new Error("這個瀏覽器無法使用這個功能"));const id=++seq;waits[id]={res,rej};N[fn](id,...a);});}
@@ -79,10 +80,11 @@ function speakOne(text,p,lang){return new Promise(res=>{if(!N){setTimeout(res,30
 function stopSpeak(){speakId++;sayTok++;if(N)N.stopSpeak();const f=speakDone;speakDone=null;if(f)f();}
 // ── 導覽
 const fill=(e,kids)=>{e.textContent="";e.append(...kids);};
-let view="home",arg=null;const backTo={refs:"set",care:"home",q:"bank",add:"bank",rep:"log",setup:"home",prep:"home",single:"bank",reflect:"log",talk:"home",backup:"set"};
+let view="home",arg=null;const VIDTEXT=["他問你核銷出錯的經驗，你說你大學辦過活動。", "講得很順，可是沒有答到。", "先抓題目裡的字：一次、核銷、出錯。", "他要聽的，是一件真的發生過的事。", "救法很簡單。", "第一句，就用他的題目開頭：我遇過一次核銷出錯，是收據抬頭打錯。", "接著說三件事：發生什麼，你做了什麼，最後怎麼樣。", "沒聽清楚，不要硬答。", "先問：您想了解的是哪一部分？", "被當場吐槽，也別慌。", "停一秒，說：您說得對，我剛才沒有回答到重點。", "然後馬上回到題目。", "先答題目，再講故事。", "現在，去練一題。"];
+const backTo={vid:"home",refs:"set",care:"home",q:"bank",add:"bank",rep:"log",setup:"home",prep:"home",single:"bank",reflect:"log",talk:"home",backup:"set"};
 const TABS=[["home","練習"],["bank","題庫"],["log","紀錄"],["set","設定"]];
 let repTab="top";
-function go(v,a=null){if(v==="home"||v==="set")setTimeout(refreshQuota,0);stopSpeak();if(TK&&TK.on)tkEnd(true);if(v==="rep")repTab="top";view=v;arg=a;render();scrollTo(0,0);}
+function go(v,a=null){if(v==="home"||v==="set")setTimeout(refreshQuota,0);stopSpeak();document.querySelectorAll("video").forEach(x=>x.pause());if(TK&&TK.on)tkEnd(true);if(v==="rep")repTab="top";view=v;arg=a;render();scrollTo(0,0);}
 function render(){
   const full=view==="iv";nav.hidden=full;app.className=full?"full":"";
   fill(nav,TABS.map(([v,t])=>btn(t,()=>go(v),"",{"aria-current":(v===view||backTo[view]===v)?"page":null})));
@@ -113,10 +115,12 @@ const VIEWS={
   h("h2",{},"應徵職務"),chips([["admin","行政助理"],["project","專案助理"]],S.role,v=>setv("role",v)),
   h("h2",{},"英文"),chips([["rand","隨機"],["","不考"],["few","偶爾問 1 題"],["mix","突然問 1 到 2 題"],["half","一半英文"],["all","全英文"]],S.eng,v=>setv("eng",v)),
   S.eng&&h("p",{cls:"mute"},(S.eng==="rand"?"多半不考，有時突然問一兩題，偶爾整場都是英文。":S.eng==="few"?"大約三場會有一場，突然問一題英文。":S.eng==="mix"||S.eng==="half"?"中文面試到一半，會突然請你用英文回答。":"面試官全程說英文，看不懂可以按「看中文意思」。")+"用簡單的短句就好。"+(aiReady()?"":"沒有接 AI 時，只檢查長度、例子和連接詞，不會改文法。")),
-  h("p",{},""),btn("更多設定：職缺、履歷、論文、題目類別",()=>go("setup"),"btn sub"),btn(`面試準備：我的故事（${STORIES.filter(x=>storyDone(store.get("stories",{})[x.id])).length} / 5）與檢查表`,()=>go("prep"),"btn sub"),btn("固定題檢測：同樣 5 題，看有沒有進步",()=>startInterview(null,true),"btn sub"),btn("口語練習：同一段話講三遍",()=>{TK=null;go("talk");},"btn sub"),
+  h("p",{},""),btn("更多設定：職缺、履歷、論文、題目類別",()=>go("setup"),"btn sub"),btn(`面試準備：我的故事（${STORIES.filter(x=>storyDone(store.get("stories",{})[x.id])).length} / 5）與檢查表`,()=>go("prep"),"btn sub"),btn("固定題檢測：同樣 5 題，看有沒有進步",()=>startInterview(null,true),"btn sub"),btn("教學短片：答到點上（48 秒）",()=>go("vid"),"btn sub"),btn("口語練習：同一段話講三遍",()=>{TK=null;go("talk");},"btn sub"),
   mineOut()?swapCard():S.provider==="mine"&&hasKey()?[quotaBar(),QT&&mineLeft()<PER*1.2&&h("p",{cls:"mute"},"剩下的額度可能不夠練完一場。用完會自動改用內建追問，不會中斷。")]:null,
   !aiReady()&&!mineOut()&&h("div",{cls:"notice"},h("p",{},"目前沒有接 AI，面試官照固定規則追問，一樣可以練。接上後會聽懂內容並講評。"),btn("設定 AI",()=>go("set"),"link")),
   h("div",{cls:"startbar"},h("p",{cls:"mute"},`${S.role==="project"?"專案助理":"行政助理"}，${S.count} 題，委員隨機${S.eng==="all"?"，全英文":S.eng?"，可能問英文":""}`),btn("開始口試",()=>startInterview()))];},
+ vid(){const v=h("video",{src:"onpoint.mp4",poster:"onpoint.jpg",controls:"",playsinline:"",preload:"metadata","aria-label":"教學短片：答到點上，內容和下面的文字相同"}),bad=h("p",{cls:"no",hidden:true},"這個裝置播不出影片，請看下面的文字，內容一樣。");v.addEventListener("error",()=>{bad.hidden=false;});
+  return [h("h1",{},"答到點上"),h("p",{cls:"mute"},"48 秒，有聲音也有字幕。"),h("div",{cls:"vid"},v),bad,h("details",{},h("summary",{},"看文字版"),VIDTEXT.map(t=>h("p",{},t))),h("p",{},""),btn("開始口試",()=>startInterview()),btn("先練說故事：我的故事",()=>go("prep"),"btn sub"),h("p",{cls:"mute"},"影片用開源工具 explainer-video（MIT）製作，配音是開源語音模型 Kokoro（Apache 2.0）合成的，不是真人。")];},
  prep(){const all=store.get("stories",{}),ck=store.get("prep",{}),n=STORIES.filter(x=>storyDone(all[x.id])).length;
   const put=(id,k,v)=>{const a=store.get("stories",{});a[id]={...(a[id]||{}),[k]:v};store.set("stories",a);};
   return [h("h1",{},"面試準備"),
@@ -596,7 +600,7 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
      NM={no:"沒答到",off:"可能沒答到",part:"只答到一部分",late:"被追問才答到",filler:"只有口號"},Z=QS.map(L=>[L,st(L)]),bad=Z.filter(x=>NM[x[1].v]),rated=!!ratesOf(r);
    if(QS.length&&!r.std)top.unshift(h("h2",{},"有沒有答到點上"),h("div",{cls:"card"},h("p",{},h("b",{},bad.length?`${QS.length} 題裡有 ${bad.length} 題要注意`:rated?`${QS.length} 題都有答到`:"沒有看出明顯答非所問的題目")),
      bad.map(([L,x])=>h("div",{cls:"qa"},h("p",{},h("b",{cls:"no"},NM[x.v]),"　他問的是：「"+shortQ({q:L[0].q})+"」"),h("p",{cls:"mute"},x.miss?"還沒回答的："+x.miss:x.said?`你講的比較像是「${x.said}」，他想聽的是${x.want}。`:x.want?"他想聽的是"+x.want+"。":""),x.un&&h("p",{cls:"mute"},"這題 AI 幾次評得不一樣，分數比較不確定。"))),
-     bad.length>0&&h("p",{},"救法：第一句就用他的題目開頭。例如他問「核銷出錯的經驗」，你就說「我遇過一次核銷出錯，是……」。聽不清楚就先問：「您想了解的是哪一部分？」"),h("p",{cls:"mute"},rated?"由 AI 逐題判斷，可能看錯，請自己再對一次題目。":"沒接 AI 時只看用字，只抓得到很明顯的，沒列出來不代表都答到了。")));}
+     bad.length>0&&btn("看 48 秒短片：怎麼答到點上",()=>go("vid",r.id),"btn sub"),bad.length>0&&h("p",{},"救法：第一句就用他的題目開頭。例如他問「核銷出錯的經驗」，你就說「我遇過一次核銷出錯，是……」。聽不清楚就先問：「您想了解的是哪一部分？」"),h("p",{cls:"mute"},rated?"由 AI 逐題判斷，可能看錯，請自己再對一次題目。":"沒接 AI 時只看用字，只抓得到很明顯的，沒列出來不代表都答到了。")));}
   if(r.ind&&r.ind.rude||(r.members||[]).some(m=>m.ind&&m.ind.rude))who.unshift(h("h2",{},"今天有人給你洗臉"),h("div",{cls:"card"},h("p",{},h("b",{},(r.members||[]).filter(m=>m.ind&&m.ind.rude).map(m=>m.name).join("、")||"這位面試官"),"設定成說話很不客氣，不是你特別差。"),h("p",{},"應對：不頂嘴、也不道歉個沒完。停一秒，說「您說得對，我剛才沒有回答到重點」，馬上用一句話回到題目。"),h("p",{cls:"mute"},"這是練習用的角色。真的工作場合裡，對人這樣說話並不恰當，遇到了可以把它當成你選不選這個單位的參考。")));
   const tc=TACTICS.map(x=>[x,TZ.filter(t=>tactics(t.a).includes(x.id)).length]).filter(x=>x[1]);
   if(tc.length)top.push(h("h2",{},"你怎麼表現自己"),h("div",{cls:"card"},tc.map(([x,c])=>h("p",{},h("b",{},`${x.name} ${c} 次`),"　"+x.tip)),h("p",{cls:"mute"},"依用字粗略判斷。這些方法都可以用，前提是內容屬實。")));
@@ -617,5 +621,5 @@ function reportView(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)ret
   out.push({top,each,who}[repTab],btn("再練一場",()=>go("home")),btn("分享逐字稿",()=>{const t=mask(T.map(x=>`${x.by}：${x.ask}\n我：${x.a}`).join("\n\n")+(a?"\n\n講評："+a.summary:""));N?N.share(t):toast("這個瀏覽器無法使用這個功能");},"btn sub"),
     btn("刪除這筆紀錄",()=>{if(confirm("確定刪除這筆紀錄？")){store.set("log",store.get("log",[]).filter(x=>x.id!==id));go("log");}},"btn warn"));
   return out;}
-window.onPause=()=>{stopSpeak();if(IV&&IV.state==="rec"){const v=IV;ivState("think");endRec(v).then(()=>{if(IV===v)ivState("ready");});}};
+window.onPause=()=>{document.querySelectorAll("video").forEach(x=>x.pause());stopSpeak();if(IV&&IV.state==="rec"){const v=IV;ivState("think");endRec(v).then(()=>{if(IV===v)ivState("ready");});}};
 render();setTimeout(refreshQuota,0);
