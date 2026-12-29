@@ -1,5 +1,0 @@
-/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://interview-ai.salun-window.workers.dev https://tts.api.yating.tw https://*.tts.speech.microsoft.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  Referrer-Policy: no-referrer
-  X-Content-Type-Options: nosniff
-  Permissions-Policy: microphone=(self), camera=(), geolocation=()
