@@ -4,7 +4,7 @@ const N=window.Native||null;           // Android 原生橋接
 // ── 儲存（只在手機本機）
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){toast("儲存空間不足，這筆沒有存到");return false;}}};
-const DEF={date:"",minePct:100,eng:"rand",odd:"some",introT:"rand",prepT:"",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:9,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
+const DEF={date:"",minePct:100,eng:"rand",odd:"some",introT:"rand",prepT:"",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:9,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",azHd:false,voice:"free",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
 let S=Object.assign({},DEF,store.get("settings",{}));
 // 1.5 起預設隨機面試官。舊設定只改這一次，之後照使用者選的
 if(!S.v15){S.v15=1;if(S.persona!=="panel")S.persona="rand";store.set("settings",S);}
@@ -16,6 +16,7 @@ const QMAP=new Map(BIG.concat(FIXED).map(x=>[x.id,x]));
 const qOf=t=>QMAP.get(t.qid)||allQ().find(x=>x.id===t.qid||x.q===t.q)||null;
 if(!S.v110){S.v110=1;if(S.eng==="")S.eng="rand";store.set("settings",S);}   // 1.10 起英文預設隨機，之後照使用者選的
 if(!S.v119){S.v119=1;S.count={3:5,5:9,8:12}[S.count]||9;store.set("settings",S);}   // 1.19 起題數變多，舊設定往上調一級，只調一次
+if(!S.v120){S.v120=1;if(S.voice!=="yating")S.voice="free";store.set("settings",S);}   // 1.20 起預設依序用免費語音，沒填金鑰就和以前一樣用內建
 // 只給自動測試用：指定面試官。畫面上沒有任何地方可以打開
 let FORCED=false;
 // ── 建立元素（一律用文字節點，避免把內容當成網頁程式執行）
@@ -32,8 +33,8 @@ window.onNative=m=>{
   else if(m.type==="ttsDone"){if(m.id===speakId&&speakDone){const f=speakDone;speakDone=null;f();}}
   else if(m.type==="ttsMissing"&&m.text==="en"){if(IV&&IV.last)IV.say.textContent=IV.last;if(!enWarned){enWarned=true;toast("沒有英文語音，請看文字作答，或換一個瀏覽器");}}
   else if(m.type==="ttsMissing"){if(IV&&IV.last)IV.say.textContent=IV.last;if(!ttsWarned){ttsWarned=true;toast("這個裝置沒有中文語音，請看文字作答");}}
-  else if(m.type==="ttsFail"){if(S.voice==="yating")ytFail++;toast(m.text+(S.voice==="yating"&&ytFail===2?"。連續兩次失敗，先改用內建語音":""));}
-  else if(m.type==="key"){render();toast(m.text);}
+  else if(m.type==="ttsNext"){if(m.id===speakId&&speakDone){const f=speakDone;speakDone=null;f(m);}}
+  else if(m.type==="key"){store.set("ttsBlk",{});ttsSaid={};render();toast(m.text);}
   else if(onSpeech)onSpeech(m);
 };
 window.onBack=()=>{ // 回傳 true 代表已處理
@@ -65,23 +66,68 @@ async function ai(system,msgs,max,steady){const mine=S.provider==="mine";if(!min
   try{return await native("callAI",prov(),mine?"gemma-4"+(QT?":"+mineLimit():""):S.models[S.provider],contact(system),JSON.stringify(msgs.map(m=>({...m,content:typeof m.content==="string"?mask(m.content):m.content}))),max,!!steady);}
   catch(e){if(mine&&/^今天的雲端額度/.test(e.message)){store.set("mineOut",new Date().toISOString().slice(0,10));if(view==="home"||view==="set")redraw();}throw e;}finally{if(mine)refreshQuota();}}
 let speakId=0,sayTok=0;
-// 同一個人說中文和英文，聲音的性別要一致
-const EN_VOICE={"zh-TW-YunJheNeural":"en-US-GuyNeural","zh-TW-HsiaoChenNeural":"en-US-JennyNeural","zh-TW-HsiaoYuNeural":"en-US-AriaNeural"};
-// 中英夾雜時分段，中文用中文的聲音、英文用英文的聲音
-let ytFail=0;const ytReady=()=>S.voice==="yating"&&ytFail<2&&!!(N&&N.speakYating&&N.hasKey("yating"));
-// 雅婷會中英夾雜，不用分段；太長才切開。送出前先遮個資。連續失敗兩次，這次開啟期間就改用內建語音
-async function speak(text,p){stopSpeak();const tok=sayTok;if(ytReady()){for(const x of ytSplit(mask(text))){if(tok!==sayTok)return;await speakOne(x,p,ytReady()?"yt":/[\u4e00-\u9fff]/.test(x)?"":"en");}return;}
-  const L=langSegs(text);for(const g of L.length?L:[{lang:"",text}]){if(tok!==sayTok)return;await speakOne(g.text,p,g.lang);}}
+// ── 語音：依序試，前一個用完、連不上或金鑰錯就換下一個，最後一定有內建語音，口試不會停
+let ttsSaid={},ttsHdBad=false;
+const ttsMode=()=>["yating","phone"].includes(S.voice)?S.voice:"free",ttsHas=k=>!!(N&&N.speakCloud&&N.hasKey(k)),azReg=()=>S.azRegion.trim().toLowerCase();
+const ttsNow=inter=>ttsPlan({mode:ttsMode(),has:ttsHas,region:azReg(),blk:store.get("ttsBlk",{}),now:Date.now(),inter});
+const useDay=(k,d,n)=>{const u=store.get(k,{d:"",n:0});store.set(k,{d,n:(u.d===d?u.n:0)+n});},useOf=(k,d)=>{const u=store.get(k,{d:"",n:0});return u.d===d?u.n:0;};
+const gemDay=()=>new Date(pacificMidnight(Date.now())).toISOString().slice(0,10),azMon=()=>new Date().toISOString().slice(0,7);
+// 各家要的內容。text 已經遮過個資
+function ttsJob(k,text,p){const rate=(p.rate||1)*S.speed;
+  if(k==="yt")return {k,text,...ytParams(p,rate,p.mood,PERSONAS.findIndex(x=>x.id===p.id))};
+  if(k==="az")return {k,region:azReg(),segs:azSegs({...p,base:persona(p.id).rate},rate,text,S.azHd&&!ttsHdBad)};
+  return {k:"gem",model:GEM_MODELS[+k.slice(3)],voice:(GEM_VOICE[p.id]||GEM_VOICE.panel)[0],style:gemStyle(p,p.mood,rate,text),text};}
+// 送一次。回傳 "ok"（念完或被停止）或失敗原因
+function cloudSay(k,job){return new Promise(res=>{const id=++speakId,n=(job.text||job.segs.map(x=>x.t).join("")).length;let t;speakDone=m=>{clearTimeout(t);res(m&&m.kind?m:"ok");};
+  t=setTimeout(()=>{if(id===speakId&&speakDone){speakDone=null;res("ok");}},45000+n*600);
+  if(k==="yt")useDay("ytUse",new Date().toDateString(),ytUnits(job.text));else if(k==="az")useDay("azUse",azMon(),job.segs.reduce((s,x)=>s+ytUnits(x.t),0));else useDay("gemUse",gemDay(),1);
+  N.speakCloud(id,JSON.stringify(job));});}
+function ttsBlock(k,m){const b=store.get("ttsBlk",{}),key=m.kind==="key"&&/^gem/.test(k)?"gem":k,o=b[key],n=o&&o.kind===m.kind?(o.n||1)+1:1;b[key]={kind:m.kind,n,until:ttsHold(m.kind,Date.now(),n,m.retry)};store.set("ttsBlk",b);}
+const ttsFree=k=>{const b=store.get("ttsBlk",{});if(b[k]){delete b[k];store.set("ttsBlk",b);}};
+async function speak(text,p,full){stopSpeak();const tok=sayTok,safe=mask(text);let slow=false;
+  for(let plan=ttsNow(!!full||!!IV),i=0;i<plan.length;i++){const k=plan[i];if(slow&&/^gem/.test(k))continue;   // 等太久過一次，這一句就不再等同一家
+    if(/^gem/.test(k)&&(store.get("ttsBlk",{}).gem||{}).until>Date.now())continue;
+    let r="ok";for(const x of k==="yt"?ytSplit(safe):[safe]){const job=ttsJob(k,x,p);r=await cloudSay(k,job);if(tok!==sayTok)return;
+      if(r!=="ok"&&k==="az"&&!ttsHdBad&&job.segs.some(g=>g.v===AZ_HD)&&["model","bad","key"].includes(r.kind)){ttsHdBad=true;r=await cloudSay(k,ttsJob(k,x,p));if(tok!==sayTok)return;}
+      if(r!=="ok")break;}
+    if(r==="ok"){ttsFree(k);return;}
+    slow=slow||r.kind==="slow";ttsBlock(k,r);
+    if(!ttsSaid[k+r.kind]){ttsSaid[k+r.kind]=1;const nx=plan.slice(i+1).find(x=>!(slow&&/^gem/.test(x))&&!(r.kind==="key"&&/^gem/.test(k)&&/^gem/.test(x)));toast(`${TTS_NAME[k]}${TTS_WHY[r.kind]||TTS_WHY.bad}，改用${nx?TTS_NAME[nx]:"內建語音"}`);}}
+  await localSay(text,p,tok);}
+// 內建語音：中英夾雜時分段，中文用中文的聲音、英文用英文的聲音
+async function localSay(text,p,tok){const L=langSegs(text);for(const g of L.length?L:[{lang:"",text}]){if(tok!==sayTok)return;await speakOne(g.text,p,g.lang);}}
 function speakOne(text,p,lang){return new Promise(res=>{if(!N){setTimeout(res,30);return;}
   const id=++speakId;let t;speakDone=()=>{clearTimeout(t);res();};
-  t=setTimeout(()=>{if(id===speakId&&speakDone){speakDone=null;res();}},4000+text.length*(lang&&lang!=="yt"?160:450)+(lang==="yt"||S.voice==="azure"?24000:0));
-  const who=PERSONAS.findIndex(x=>x.id===p.id);
-  if(lang==="yt"){const y=ytParams(p,p.rate*S.speed,p.mood,who);const u=store.get("ytUse",{d:"",n:0}),d=new Date().toDateString();store.set("ytUse",{d,n:(u.d===d?u.n:0)+ytUnits(text)});return N.speakYating(id,text,y.model,y.speed,y.pitch,y.energy,p.pitch,p.rate*S.speed,who);}
-  if(lang&&N.speakEn){const rate=Math.min(1.05,p.rate)*S.speed;
-    if(S.voice==="azure"&&S.azRegion.trim()&&N.hasKey("azspeech"))return N.speakAzure(id,text,p.pitch,rate,who,EN_VOICE[p.voice]||"en-US-JennyNeural",S.azRegion.trim().toLowerCase());
-    return N.speakEn(id,text,p.pitch,rate,who);}
-  if(S.voice==="azure"&&S.azRegion.trim()&&N.hasKey("azspeech"))return N.speakAzure(id,text,p.pitch,p.rate*S.speed,PERSONAS.findIndex(x=>x.id===p.id),p.voice,S.azRegion.trim().toLowerCase());
-  N.speak(id,text,p.pitch,p.rate*S.speed,PERSONAS.findIndex(x=>x.id===p.id));});}
+  t=setTimeout(()=>{if(id===speakId&&speakDone){speakDone=null;res();}},4000+text.length*(lang?160:450));
+  const who=p.who===undefined?PERSONAS.findIndex(x=>x.id===p.id):p.who;
+  if(lang&&N.speakEn)return N.speakEn(id,text,p.pitch,Math.min(1.05,p.rate)*S.speed,who);
+  N.speak(id,text,p.pitch,p.rate*S.speed,who);});}
+// 設定頁試聽：只試指定的那一種，失敗就說原因，不偷換成別的聲音
+const TRYTEXT="您好，請先簡單介紹一下自己，並說明為什麼想來我們學校。";
+async function tryVoice(job){stopSpeak();const tok=sayTok;if(job.k==="phone")return speakOne(TRYTEXT,{...persona("panel"),who:job.who},"");toast("正在準備聲音……");
+  let r="ok",k=job.k;if(k==="gem"){for(let i=0;i<GEM_MODELS.length;i++){k="gem"+i;r=await cloudSay(k,{...job,model:GEM_MODELS[i],text:TRYTEXT,style:gemStyle(persona("panel"),60,1,TRYTEXT)});if(tok!==sayTok)return;if(r==="ok")break;ttsBlock(k,r);if(r.kind==="key"||r.kind==="slow")break;}}
+  else r=await cloudSay(k,job);
+  if(tok!==sayTok)return;if(r==="ok"){ttsFree(k);if(k!=="az"&&k!=="yt")ttsFree("gem");}else toast(`${TTS_NAME[k]}${TTS_WHY[r.kind]||TTS_WHY.bad}`+(r.text?`（${r.text}）`:""));if(view==="set")redraw();}
+// 設定頁的一種語音現在能不能用
+const hm=t=>new Date(t).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false});
+function ttsState(ks){const b=store.get("ttsBlk",{}),L=ks.map(k=>b[k]).filter(x=>x&&x.until>Date.now());if(b.gem&&ks[0]==="gem0"&&b.gem.until>Date.now())return TTS_WHY.key+"，請重新輸入";if(L.length<ks.length)return "可以用";const x=L.sort((a,c)=>a.until-c.until)[0];return `${TTS_WHY[x.kind]}，${x.kind==="key"?"請重新輸入":hm(x.until)+" 後再試"}`;}
+const tryRow=(L,f)=>h("div",{cls:"chips"},L.map(x=>btn("▶ "+x[1],()=>f(x[0]),"chip",{"aria-label":"試聽 "+x[1]})));
+function keyBtns(slot,name){if(/^[A-Z]/.test(name))name=" "+name;const has=!!(N&&N.hasKey(slot));return [btn(has?`更換${name}金鑰`:`輸入${name}金鑰`,()=>N?N.askKey(slot):toast("這個瀏覽器無法使用這個功能"),"btn sub"),has&&btn(`刪除${name}金鑰`,()=>{if(confirm(`確定刪除${name}金鑰？`)){N.clearKey(slot);render();}},"btn warn")];}
+function voiceSet(){const G=ttsHas("gemtts"),A=ttsHas("azspeech"),Y=ttsHas("yating"),n=N&&N.voiceCount?N.voiceCount():1,reg=/^[a-z0-9]{3,30}$/.test(azReg()),now=ttsNow(true)[0];
+  const gem=h("div",{cls:"card"},h("b",{},"第一順位：Gemini 免費層"),h("p",{},G?ttsState(["gem0","gem1"]):"還沒設定金鑰"),G&&h("p",{cls:"mute"},`今天從這裡送出 ${useOf("gemUse",gemDay())} 次`),keyBtns("gemtts","Gemini 語音"),
+    G&&[h("p",{},"試聽（每按一次新的聲音，會用掉一次今天的次數）"),tryRow(Object.values(GEM_VOICE).map(v=>[v[0],`${v[0]} ${v[1]}，${v[2]}`]),v=>tryVoice({k:"gem",voice:v}))],
+    h("details",{},h("summary",{},"怎麼申請、次數、隱私"),h("p",{},"到 aistudio.google.com 用 Google 帳號建立 API 金鑰。請用沒有開啟付款的專案；開了付款就會收費。可以和上面接 AI 的 Gemini 金鑰相同，但要在這裡再填一次。"),h("p",{},"免費次數很少。多位使用者回報每個模型一天約 10 次，Google 沒有在文件公布，請以 AI Studio 顯示的為準。所以只有正式口試才用 Gemini，朗讀題目和念結果用下一個語音。台灣時間下午三、四點重新計算。"),
+      h("p",{},h("b",{},"免費層的內容會被 Google 用來改進產品，可能有真人看到。"),"委員說的話裡可能提到你的回答。姓名、電話和信箱會先遮掉再送出，但不保證全部認得出來。不想讓 Google 使用，就不要填這把金鑰。")));
+  const az=h("div",{cls:"card"},h("b",{},"第二順位：Azure 免費方案 F0"),h("p",{},!A?"還沒設定金鑰":!reg?"還沒填地區":ttsState(["az"])),A&&h("p",{cls:"mute"},`這個月從這裡送出約 ${useOf("azUse",azMon()).toLocaleString("en-US")} 個計費字元，免費方案一個月 500,000`),
+    h("label",{cls:"f",for:"f-azRegion"},"語音資源的地區"),h("input",{id:"f-azRegion",type:"text",placeholder:"例：eastasia",maxlength:"30",value:S.azRegion,autocapitalize:"off",on:{input:e=>{S.azRegion=e.target.value;save();},change:()=>redraw()}}),h("p",{},""),keyBtns("azspeech","Azure 語音"),
+    A&&reg&&[h("p",{},"試聽台灣口音的聲音"),tryRow(AZ_VOICES.map(v=>[v[0],`${v[2]} ${v[1]}`]),v=>tryVoice({k:"az",region:azReg(),segs:[{v,t:TRYTEXT,p:0,r:0}]})),h("label",{cls:"switch"},"曉臻改用 HD 版",h("input",{type:"checkbox",checked:!!S.azHd,on:{change:e=>{S.azHd=e.target.checked;ttsHdBad=false;save();}}})),h("p",{cls:"mute"},"HD 不確定包含在免費方案，也不是每個地區都有。先按試聽，不行會自動用一般版。")],
+    h("details",{},h("summary",{},"怎麼申請、費用、隱私"),h("p",{},"在 Azure 入口網站建立「語音」資源，定價層一定要選 Free F0。選到 S0 會收費。地區和金鑰在資源的「金鑰和端點」頁。"),h("p",{},"同一分鐘最多 20 次，太頻繁時會先換下一個語音。中文一個字算 2 個字元。"),h("p",{},"委員說的話會傳到微軟轉成語音，姓名、電話和信箱會先遮掉。")));
+  const ph=h("div",{cls:"card"},h("b",{},"最後：瀏覽器內建語音"),h("p",{cls:"mute"},"不用金鑰、不限次數。前面都不能用時，自動用這個把口試做完。"),tryRow(Array.from({length:Math.max(1,Math.min(6,n))},(_,i)=>[i,"內建 "+(i+1)]),i=>tryVoice({k:"phone",who:i})));
+  const yt=()=>{const u=useOf("ytUse",new Date().toDateString());return h("div",{cls:"card"},h("b",{},"雅婷（台灣口音，用完要自己付費）"),h("p",{},Y?ttsState(["yt"]):"還沒設定金鑰"),keyBtns("yating","雅婷"),
+    Y&&[h("p",{},"試聽"),tryRow([["zh_en_female_1","女聲 1"],["zh_en_female_2","女聲 2"],["zh_en_male_1","男聲 1"],["zh_en_male_2","男聲 2"]],m=>tryVoice({k:"yt",text:TRYTEXT,model:m,speed:1,pitch:1,energy:1}))],h("p",{},`今天送出 ${u} 個計費字元，最多約 NT$${ytCost(u)}。`),
+    h("p",{cls:"mute"},"到 developer.yating.tw 註冊就能拿到金鑰，官網寫新會員送等值 NT$1,000 的點數，用完要自己付費。中文一個字算 2 個字元，實際扣多少以雅婷的後台為準。"),h("p",{cls:"mute"},"委員說的話會傳給雅婷智慧，姓名、電話和信箱會先遮掉。它沒有情緒選項，App 用語速、音調和力度表現心情。不能用時，會依下面的順序換。"));};
+  return [h("h2",{},"面試官的聲音"),chips([["free","免費語音，自動切換"],["yating","雅婷"],["phone","只用內建"]],ttsMode(),v=>{store.set("ttsBlk",{});ttsSaid={};setv("voice",v);}),
+    h("p",{},"下一場會先用：",h("b",{},now?TTS_NAME[now]:"內建語音")),ttsMode()==="yating"&&yt(),ttsMode()!=="phone"&&[gem,az],ph];}
 function stopSpeak(){speakId++;sayTok++;if(N)N.stopSpeak();const f=speakDone;speakDone=null;if(f)f();}
 // ── 導覽
 const fill=(e,kids)=>{e.textContent="";e.append(...kids);};
@@ -197,7 +243,7 @@ const VIEWS={
   L.map(r=>h("button",{type:"button",cls:"item",on:{click:()=>go("rep",r.id)}},`${r.std?"固定題檢測":persona(r.persona).name} · ${r.role==="project"?"專案助理":"行政助理"}`,h("span",{cls:"mute"},new Date(r.id).toLocaleString("zh-TW",{dateStyle:"medium",timeStyle:"short"})+`，回答 ${r.turns.length} 次`+(f=>f?`，${f.total} 分`:"")(scoreOf(r))+(r.ai?"，已講評":"")+(r.pre&&r.post&&r.pre.anx&&r.post.anx?`，緊張 ${r.pre.anx}→${r.post.anx}`:"")+(r.pre&&r.post&&r.pre.conf&&r.post.conf?`，信心 ${r.pre.conf}→${r.post.conf}`:"")))),
   L.length>0&&btn("清除全部紀錄",()=>{if(confirm("確定清除全部練習紀錄和複習清單？清除後無法復原。")){store.set("log",[]);store.set("due",[]);store.set("draft",null);render();}},"btn warn")];},
  rep(){return reportView(arg);},reflect(){return reflectView(arg);},talk(){return talkView();},backup(){return backupView();},
- set(){const K=hasKey(),provs={gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI",mine:"私人雲端"},az=S.provider==="azure",VK=!!(N&&N.hasKey("azspeech"));const u=store.get("usage",{d:"",n:0});
+ set(){const K=hasKey(),provs={gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI",mine:"私人雲端"},az=S.provider==="azure";const u=store.get("usage",{d:"",n:0});
   const list=store.get("modelList",{})[S.provider]||[];
   return [h("h1",{},"設定"),h("h2",{},"AI 面試官"),h("p",{},"使用你自己的 API 金鑰，費用由該服務向你收取。金鑰只留在這個分頁，關掉就消失。它會直接傳給你選的 AI 服務，網站主人收不到。"),
    chips(Object.entries(provs),S.provider,v=>setv("provider",v)),h("p",{},""),
@@ -213,17 +259,10 @@ const VIEWS={
    S.provider==="mine"&&K&&[mineOut()?swapCard():quotaBar(),h("h2",{},"我每天最多用多少"),chips([[25,"四分之一"],[50,"一半"],[75,"四分之三"],[100,"全部"]],S.minePct||100,v=>{store.set("mineOut","");setv("minePct",v);}),h("p",{cls:"mute"},QT?`目前設定${games(mineLimit())}。達到後會停用雲端，提醒你換自己的金鑰。`:"達到後會停用雲端，提醒你換自己的金鑰。")],
    S.provider!=="mine"&&[h("label",{cls:"f",for:"cap"},"每天最多呼叫 AI"),h("select",{id:"cap",on:{change:e=>{S.cap=+e.target.value;save();}}},[60,120,300].map(n=>{const o=h("option",{value:n},n+" 次");if(n===S.cap)o.selected=true;return o;})),h("p",{cls:"mute"},`今天已用 ${u.d===new Date().toDateString()?u.n:0} 次`)],
    h("h2",{},"口試畫面"),h("label",{cls:"switch"},"顯示面試官說的文字",h("input",{type:"checkbox",checked:S.subtitle,on:{change:e=>{S.subtitle=e.target.checked;save();}}})),h("p",{cls:"mute"},"關掉後只能用聽的，更接近真實口試。"),
-   h("h2",{},"面試官的聲音"),chips([["phone","瀏覽器內建"],["yating","雅婷（台灣口音）"]],S.voice,v=>{ytFail=0;setv("voice",v);}),
-   S.voice==="yating"&&(()=>{const yk=!!(N&&N.hasKey("yating")),u=store.get("ytUse",{d:"",n:0}),n=u.d===new Date().toDateString()?u.n:0;return [h("p",{},"雅婷智慧金鑰：",h("b",{},yk?"已設定":"尚未設定")),btn(yk?"更換雅婷金鑰":"輸入雅婷金鑰",()=>{ytFail=0;N?N.askKey("yating"):toast("這個瀏覽器無法使用這個功能");},"btn sub"),
-     yk&&btn("試聽",()=>{ytFail=0;speak("您好，請先簡單介紹一下自己，並說明為什麼想來我們學校。",PERSONAS[0]);},"btn sub"),yk&&btn("刪除雅婷金鑰",()=>{if(confirm("確定刪除雅婷金鑰？")){N.clearKey("yating");render();}},"btn warn"),
-     h("p",{},`今天送出 ${n} 個計費字元，最多約 NT$${ytCost(n)}。`),
-     h("p",{cls:"mute"},"到 developer.yating.tw 註冊就能拿到金鑰，官網寫新會員送等值 NT$1,000 的點數，用完要自己付費。中文一個字算 2 個字元，實際扣多少以雅婷的後台為準。"),
-     h("p",{cls:"mute"},"委員說的話會傳給雅婷智慧轉成語音，裡面可能提到你的回答；姓名、電話和信箱會先遮掉。它沒有生氣或不耐煩的選項，App 用語速、音調和力度表現心情。連不上時改用內建語音。")];})(),
-   S.voice==="azure"&&[line("語音資源的地區","azRegion","例：eastasia",30),h("p",{},"語音金鑰：",h("b",{},VK?"已設定":"尚未設定")),btn(VK?"更換語音金鑰":"輸入語音金鑰",()=>N?N.askKey("azspeech"):toast("這個瀏覽器無法使用這個功能"),"btn sub"),VK&&btn("刪除語音金鑰",()=>{if(confirm("確定從這支手機刪除語音金鑰？")){N.clearKey("azspeech");render();}},"btn warn"),
-     h("p",{cls:"mute"},"面試官說的話會傳到 Azure 轉成語音，費用由 Azure 向你收取。連不上時自動改用手機內建語音。")],
-   h("h2",{},"說話速度"),chips([[.8,"慢"],[1,"正常"],[1.2,"快"]],S.speed,v=>setv("speed",v)),h("p",{},""),btn("試聽聲音",()=>{const s=persona("warm");speak("你好，我是今天的面試官。聽得到我的聲音嗎？",s);},"btn sub"),
+   voiceSet(),
+   h("h2",{},"說話速度"),chips([[.8,"慢"],[1,"正常"],[1.2,"快"]],S.speed,v=>setv("speed",v)),h("p",{},""),btn("試聽聲音",()=>speak("你好，我是今天的面試官。聽得到我的聲音嗎？",persona("warm")),"btn sub"),
    h("h2",{},"資料"),btn("備份與還原",()=>go("backup"),"btn sub"),
-   h("h2",{},"隱私"),h("p",{cls:"mute"},"經歷和紀錄存在這個瀏覽器裡，清除瀏覽資料就會消失，換裝置也看不到。公用電腦請不要填個資。語音辨識由瀏覽器處理，可能會把聲音傳到瀏覽器廠商的服務。使用 AI 時，你的回答、經歷和職缺說明會傳給上面選的 AI 服務。"),
+   h("h2",{},"隱私"),h("p",{cls:"mute"},"經歷和紀錄存在這個瀏覽器裡，清除瀏覽資料就會消失，換裝置也看不到。公用電腦請不要填個資。語音辨識由瀏覽器處理，可能會把聲音傳到瀏覽器廠商的服務。使用 AI 時，你的回答、經歷和職缺說明會傳給上面選的 AI 服務。使用雲端語音時，委員說的話會傳給該語音服務；Gemini 免費層的內容會被 Google 用來改進產品。"),
    h("p",{cls:"mute"},"目前版本："+(N&&N.version?N.version():"開發版")+"。重新整理就是最新版。"),
    h("h2",{},"這個 App 的盲點"),h("ul",{},["真人不會只有一型，也會隨時間改變。類型只是練習用的角色，別拿來判斷真的面試官。",
      "研究發現題目相同、不追問的面試比較準。隨機委員是拿來練抗壓，要看自己有沒有進步，請用固定題檢測。",
@@ -375,7 +414,7 @@ const qText=q=>q.lang?(IV&&IV.en?"":EN_CUE+"\n")+q.q+(q.lim?` You have ${MIN[q.l
 function ivState(st){const v=IV;v.state=st;v.seal.classList.toggle("talk",st==="talk");
   v.mic.disabled=st==="think";v.mic.classList.toggle("on",st==="rec");v.mic.textContent=st==="rec"?"說完了":st==="think"?"思考中":st==="talk"?"直接回答":"開始回答";
   v.send.disabled=!(st==="ready"||st==="rec");v.prog.textContent=(v.final?"最後追問":`第 ${v.qi+1} / ${v.qs.length} 題`)+(v.fu?`，追問 ${v.fu}`:"");}
-async function ask(text,sp){const v=IV;v.last=text;v.sp=sp;
+async function ask(text,sp){const v=IV;v.last=text;v.root=text;v.clarN=0;v.sp=sp;
   const q=v.qs[v.qi];v.lang=lineLang(text.split("\n").pop());v.zh.hidden=true;v.lim=(q&&q.lim&&v.fu===0&&!v.final)?q.lim:0;v.spoke=false;v.out=false;v.zh.textContent=q&&q.zh?q.zh+(glossFor(q.zh).length?"\n用語："+glossFor(q.zh).map(g=>g[0]+" "+g[1]).join("；"):""):"";v.zhb.textContent="看中文意思";v.zhb.hidden=!(v.lang&&q&&q.zh&&v.fu===0&&!v.final);
   v.ans.placeholder=v.lang?"按麥克風用英文回答，也可以直接打字":"按麥克風開始說，也可以直接打字";v.ans.value="";v.pauses=0;v.gap=-1;v.res.hidden=true;v.sec=0;v.cutDone=false;v.clock.textContent=v.lim?`限時 ${v.lim/60} 分鐘，按下就開始倒數${v.lim>180?"。不用講滿":""}`:"";v.clock.classList.remove("over");v.asideN=0;await interviewer(text,sp);if(IV===v&&v.jump){v.jump=false;if(v.state==="ready"&&N)rec();}else if(IV===v&&v.alive&&v.state==="ready"&&S.prepT&&!v.lim&&!v.fu&&!v.final)prepOn(v,+S.prepT);}
 // 準備時間：倒數時想重點，隨時可以開始；這段不算進「多久才開口」
@@ -411,17 +450,21 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   if(v.mis){const w=v.mis;v.mis=null;const k=fixReply(a,w);v.fixes=(v.fixes||[]).concat({w,k,a});return aside(v,k==="wrong"?"好。":"喔，是我記錯了，謝謝你說明。",said);}
   // 先聽懂他是不是在反問
   const X=v.std?null:v.lang?askEn(a,q):askOf(a,q),isAsk=!v.std&&(ASKQ.test(q.q)||q.en==="close");
+  let skip=false;
   if(X&&X.only&&(v.asideN||0)<3){v.asideN=(v.asideN||0)+1;v.asides++;
     if(X.k==="think")return aside(v,v.lang?"Sure, take your time.":pick(["可以，你想一下。","好，不急。","嗯，請。"]),said,true);
     if(X.k==="repeat")return aside(v,v.lang?"Sure.":pick(["好，我再說一次。","可以。"]),said);
-    if(X.k==="clarify")return aside(v,v.lang?"Yes. Please tell me what you did, and how it ended.":clarify(q,v.used),said);
-    if(!v.useAI){const A=v.lang?{say:enAnswer(X)}:answerAsk(X,q,sp0,v.used,{members:v.members,need:needOf(v.cfg.job)});if(A.second){await interviewer(A.say,sp0);if(IV!==v)return;await interviewer(A.second.say,A.second.by);if(IV!==v)return;return aside(v,pick(["回到剛才的問題。","那我們繼續。"]),said);}
+    if(X.k==="clarify"){v.clarN=(v.clarN||0)+1;
+      if(v.lang)return aside(v,v.clarN>1?"No problem. Just tell me one simple example.":"Yes. Please tell me what you did, and how it ended.",said,true);
+      if(v.clarN<2||v.fu===0){const s=clarify(q,v.used,v.root||said,v.clarN);v.ans.value="";v.sec=0;v.res.hidden=true;v.pauses=0;v.last=s;return interviewer(s,v.sp);}
+      skip=true;}   // 追問解釋過還是聽不懂：不扣分，直接往下一題
+    if(!skip&&!v.useAI){const A=v.lang?{say:enAnswer(X)}:answerAsk(X,q,sp0,v.used,{members:v.members,need:needOf(v.cfg.job)});if(A.second){await interviewer(A.say,sp0);if(IV!==v)return;await interviewer(A.second.say,A.second.by);if(IV!==v)return;return aside(v,pick(["回到剛才的問題。","那我們繼續。"]),said);}
       return aside(v,A.say+(v.lang?" Now, back to my question.":pick(["那我們回到剛才的問題。","好，回到剛才那題。"])),said);}}
   // 反問時間說「沒有了」：不算一次回答
-  const quit=isAsk&&v.fu>0&&!X&&doneAsk(a);
+  const quit=skip||isAsk&&v.fu>0&&!X&&doneAsk(a);
   if(!quit)v.turns.push({qi:v.qi,qid:q.id,q:q.q,ask:said,by:v.sp.key?`${v.sp.name}（${v.sp.style}）`:v.sp.name,a,...(v.lim?{lim:v.lim,out:v.out?1:0}:{}),...(v.spoke&&v.gap>=0?{gap:v.gap}:{}),...(v.spoke&&v.sec>=4?{ps:+(v.pauses/v.sec*60).toFixed(1),vr:N&&N.voiceVar?N.voiceVar():0}:{}),...stats(a,v.spoke?Math.round(v.sec):0,v.lang?qLang(q)||"en":"")});v.used.push(said);
   store.set("draft",makeRec(v));   // 來電或 App 被關掉時，已回答的還救得回來
-  const grip=v.cfg.grip&&v.sp.id!=="warm";if(grip&&!v.useAI)addHole(v.holes,HOLES[weakness(a,v.sp.ind?v.sp.ind.d.strict:3,v.lang?qLang(q)||"en":"")]);
+  const grip=v.cfg.grip&&v.sp.id!=="warm";if(grip&&!quit&&!v.useAI)addHole(v.holes,HOLES[weakness(a,v.sp.ind?v.sp.ind.d.strict:3,v.lang?qLang(q)||"en":"")]);
   // 每一位委員都聽到了，各自打分、各自改變心情；問話的人感受最深
   const st=v.lang?styleEn(a):styleOf(a,v.turns.length?v.turns[v.turns.length-1]:{});
   if(!quit&&!v.std){(v.members||[sp0]).forEach(m=>{const M=v.minds[m.name];if(M)feel(M,m,markQ([v.turns[v.turns.length-1]],q,m).his,st,v.qi,m===sp0?1:.55);});
@@ -431,7 +474,7 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   const M0=v.minds[sp0.name],P0=M0&&!v.std?pressure(M0,sp0,lvOf(v,sp0)):{extra:0},left=quit?0:isAsk?Math.max(0,3-v.fu):(v.follow>0?clamp(v.follow+(grip&&v.holes.some(x=>x.n>=2)?1:0)+depthPlus(v.sp.ind)+P0.extra,1,2):0)-v.fu,nextQ=v.qs[v.qi+1];v.turn++;
   // 評選小組：多半由原本的委員追問，偶爾別的委員插話
   const others=v.members?v.members.filter(m=>m!==v.sp):[];const sp=others.length&&!quit&&!isAsk&&Math.random()<.3?pick(others):v.sp,mb=sp.mb||v.mb;let r=null;
-  if(quit)r={follow:false,say:v.lang?pick(enSay(sp)[1]):pick(["好，謝謝你。","好，了解。"])};
+  if(quit)r={follow:false,say:skip?pick(["沒關係，這個先放著，我們往下。","好，這題先到這裡，換下一個。"]):v.lang?pick(enSay(sp)[1]):pick(["好，謝謝你。","好，了解。"])};
   if(!r&&v.useAI&&!v.std){try{
       const msgs=[];v.turns.slice(-6).forEach(t=>msgs.push({role:"assistant",content:t.ask},{role:"user",content:t.a}));
       msgs.unshift({role:"user",content:"（口試開始）"});

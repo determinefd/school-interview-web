@@ -15,7 +15,7 @@ if(window.top!==window.self){
   const getKey=p=>{if(mem[p])return mem[p];try{return sessionStorage.getItem(K+p)||"";}catch(e){return "";}};
   const setKey=(p,v)=>{mem[p]=v;try{v?sessionStorage.setItem(K+p,v):sessionStorage.removeItem(K+p);}catch(e){}};
   const NAME={mine:"私人雲端",gemini:"Google Gemini",claude:"Claude（Anthropic）",openai:"OpenAI"};
-  const LABEL={...NAME,yating:"雅婷智慧"};
+  const LABEL={...NAME,yating:"雅婷智慧",gemtts:"Google Gemini 語音",azspeech:"Azure 語音"};
   function keyDialog(p){
     const el=(t,o,...k)=>{const e=document.createElement(t);Object.assign(e,o);e.append(...k);return e;};
     const back=document.activeElement,box=el("div",{className:"dlg"}),inp=el("input",{type:"password",id:"apikey",autocomplete:"off",spellcheck:false,placeholder:"貼上你的 API 金鑰"});
@@ -131,22 +131,41 @@ if(window.top!==window.self){
       s.start();};
     try{start();}catch(e){r.over=true;rec=null;later({type:"speechErr",text:NOVOICE});}}
   function stopListen(){const r=rec;if(!r)return;r.stop=true;r.t=setTimeout(r.finish,1500);try{r.s.stop();}catch(e){r.finish();}}
-  // ── 雅婷語音：瀏覽器直接連雅婷，不經過別的伺服器。第一次點按時先啟用音訊，iPhone 才能自動播
-  const AC=window.AudioContext||window.webkitAudioContext;let actx=null,node=null;
+  // ── 雲端語音：瀏覽器直接連各家服務，不經過別的伺服器。第一次點按時先啟用音訊，iPhone 才能自動播
+  const AC=window.AudioContext||window.webkitAudioContext;let actx=null,node=null;const said=new Map();
   const stopNode=()=>{if(node){const n=node;node=null;n.onended=null;try{n.stop();}catch(e){}}};
-  if(AC)document.addEventListener("click",()=>{if(!getKey("yating"))return;if(!actx)actx=new AC();if(actx.state!=="running")actx.resume();},true);
-  async function speakYating(id,text,model,speed,pitch,energy,p0,r0,who){const my=++turn;stopNode();if(synth)synth.cancel();
-    const a=new AbortController(),t=setTimeout(()=>a.abort(),20000);
-    try{if(!AC)throw new Fail("這個瀏覽器不能播放雅婷語音");if(!actx)actx=new AC();
-      const r=await fetch("https://tts.api.yating.tw/v2/speeches/short",{method:"POST",headers:{"content-type":"application/json",key:getKey("yating")},body:JSON.stringify({input:{text,type:"text"},voice:{model,speed,pitch,energy},audioConfig:{encoding:"LINEAR16",sampleRate:"22K"}}),signal:a.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store"});
-      if(r.status===401||r.status===403)throw new Fail("雅婷金鑰不正確，或點數用完了");if(r.status===422||r.status===429)throw new Fail("雅婷語音忙碌中");if(!r.ok)throw new Fail("雅婷語音連線失敗（"+r.status+"）");
-      const b=(await r.json()).audioContent;if(!b||b.length<100)throw new Fail("雅婷沒有回傳聲音");
-      const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
-      const w=await new Promise((ok,no)=>actx.decodeAudioData(u.buffer,ok,no));if(my!==turn)return;
-      if(actx.state!=="running")await Promise.race([actx.resume(),new Promise(f=>setTimeout(f,800))]);if(my!==turn)return;if(actx.state!=="running")throw new Fail("瀏覽器擋住了聲音，請點一下畫面");
+  if(AC)document.addEventListener("click",()=>{if(!["gemtts","azspeech","yating"].some(getKey))return;if(!actx)actx=new AC();if(actx.state!=="running")actx.resume();},true);
+  class Miss extends Error{constructor(kind,text,retry){super(text);this.kind=kind;this.retry=retry||0;}}
+  // 把各家的錯誤代碼換成同一套原因
+  function judge(who,code,e,after){if(code===401||code===403||(code===400&&who==="gem"&&e.includes("API_KEY_INVALID")))return new Miss("key","金鑰不正確，或沒有權限");if(code===404)return new Miss("model","找不到這個聲音或模型");
+    if(code===429){if(who==="gem"&&(e.includes("PerDay")||e.includes("limit: 0")))return new Miss("day","今天的免費次數用完了");const m=/"retryDelay":\s*"(\d{1,5})/.exec(e);return new Miss("min","用得太頻繁，或額度用完",m?+m[1]:+after>0?+after:60);}
+    return new Miss("bad","連線失敗（"+code+"）");}
+  async function post(who,url,headers,body,wait){const a=new AbortController(),t=setTimeout(()=>a.abort(),Math.min(24000,wait));
+    try{const r=await fetch(url,{method:"POST",headers,body,signal:a.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store"});if(!r.ok)throw judge(who,r.status,(await r.text().catch(()=>"")).slice(0,20000),r.headers.get("retry-after"));return who==="az"?new Uint8Array(await r.arrayBuffer()):await r.json();}
+    catch(e){throw e instanceof Miss?e:e.name==="AbortError"?new Miss("slow","太久沒有回應"):e instanceof SyntaxError?new Miss("bad","回應無法讀取"):new Miss("net","連不上網路");}finally{clearTimeout(t);}}
+  const b64=x=>{if(!x||x.length<100)throw new Miss("bad","沒有回傳聲音");const s=atob(x),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+  // 已經是 WAV 就原樣回傳；只有聲音資料時補上檔頭
+  function wav(d,hz){if(d.length<100)throw new Miss("bad","沒有回傳聲音");if(d[0]===82&&d[1]===73&&d[2]===70&&d[3]===70)return d;const u=new Uint8Array(44+d.length),v=new DataView(u.buffer),w=(o,s)=>{for(let i=0;i<s.length;i++)u[o+i]=s.charCodeAt(i);};
+    w(0,"RIFF");v.setUint32(4,36+d.length,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,hz,true);v.setUint32(28,hz*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,d.length,true);u.set(d,44);return u;}
+  const pct=n=>{n=Math.max(-50,Math.min(60,Math.round(n)||0));return (n<0?"":"+")+n+"%";},xml=t=>t.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  async function cloud(j){
+    if(j.k==="gem"){if(!/^gemini-[0-9.]+-flash(-lite)?-tts$/.test(j.model)||!/^[A-Z][a-z]{2,20}$/.test(j.voice))throw new Miss("model","聲音名稱不對");
+      const r=await post("gem",G+"/models/"+j.model+":generateContent",{"content-type":"application/json","x-goog-api-key":getKey("gemtts")},JSON.stringify({contents:[{role:"user",parts:[{text:j.text,speechMetadata:{style:j.style}}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{voice:j.voice}}}}),14000+j.text.length*40);
+      const c=(r.candidates||[])[0],d=(c&&c.content&&c.content.parts||[]).map(x=>x.inlineData).filter(Boolean)[0];return wav(b64(d&&d.data),24000);}
+    if(j.k==="az"){if(!/^[a-z0-9]{3,30}$/.test(j.region))throw new Miss("key","地區格式不對，例如 eastasia");if(!j.segs.every(g=>/^(zh-TW|en-US)-[A-Za-z]+(:DragonLatestNeural)?$/.test(g.v)))throw new Miss("model","聲音名稱不對");
+      // HD 聲音不一定支援語速和音高，直接念
+      const s="<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-TW'>"+j.segs.map(g=>`<voice name='${g.v}'>${g.v.includes(":")?xml(g.t):`<prosody rate='${pct(g.r)}' pitch='${pct(g.p)}'>${xml(g.t)}</prosody>`}</voice>`).join("")+"</speak>";
+      return wav(await post("az",`https://${j.region}.tts.speech.microsoft.com/cognitiveservices/v1`,{"content-type":"application/ssml+xml","ocp-apim-subscription-key":getKey("azspeech"),"x-microsoft-outputformat":"riff-24khz-16bit-mono-pcm"},s,14000+s.length*20),24000);}
+    if(!/^zh_en_(fe)?male_[12]$/.test(j.model))throw new Miss("model","聲音名稱不對");
+    return wav(b64((await post("yt","https://tts.api.yating.tw/v2/speeches/short",{"content-type":"application/json",key:getKey("yating")},JSON.stringify({input:{text:j.text,type:"text"},voice:{model:j.model,speed:j.speed,pitch:j.pitch,energy:j.energy},audioConfig:{encoding:"LINEAR16",sampleRate:"22K"}}),14000)).audioContent),22050);}
+  // 成功就播放並回報 ttsDone；失敗回報 ttsNext 和原因，由畫面決定換哪一個
+  async function speakCloud(id,json){const my=++turn;stopNode();if(synth)synth.cancel();
+    try{if(!AC)throw new Miss("bad","這個瀏覽器不能播放雲端語音");if(!actx)actx=new AC();
+      let u=said.get(json);if(!u){u=await cloud(JSON.parse(json));said.set(json,u);if(said.size>8)said.delete(said.keys().next().value);}   // 重聽同一句不用再花一次次數
+      if(my!==turn)return;let w;try{w=await new Promise((ok,no)=>{const q=actx.decodeAudioData(u.slice().buffer,ok,no);if(q&&q.catch)q.catch(no);});}catch(e){said.delete(json);throw new Miss("bad","聲音播不出來");}
+      if(my!==turn)return;if(actx.state!=="running")await Promise.race([actx.resume(),new Promise(f=>setTimeout(f,800))]);if(my!==turn)return;if(actx.state!=="running")throw new Miss("bad","瀏覽器擋住了聲音，請點一下畫面");
       const n=node=actx.createBufferSource();n.buffer=w;n.connect(actx.destination);n.onended=()=>{if(node===n)node=null;if(my===turn)send({type:"ttsDone",id});};n.start();
-    }catch(e){if(my!==turn)return;send({type:"ttsFail",text:(e instanceof Fail?e.message:e.name==="AbortError"?"雅婷語音太久沒有回應":"連不上雅婷語音")+"，改用瀏覽器語音"});speak(id,text,p0,r0,who,!/[\u4e00-\u9fff]/.test(text));}
-    finally{clearTimeout(t);}}
+    }catch(e){if(my!==turn)return;send({type:"ttsNext",id,kind:e instanceof Miss?e.kind:"bad",retry:e.retry||0,text:e instanceof Miss?e.message:"聲音播不出來"});}}
   window.Native={
     hasKey:p=>!!getKey(p),askKey:keyDialog,clearKey:p=>setKey(p,""),
     callAI:(id,p,m,sys,msgs,max,steady)=>reply(id,()=>chat(p,m,sys,JSON.parse(msgs),max,steady)),
@@ -154,7 +173,7 @@ if(window.top!==window.self){
     listModels:(id,p)=>reply(id,async()=>JSON.stringify(await models(p))),
     openJob:id=>reply(id,()=>{throw new Fail("網頁版不能自動讀網址，請把公告內容貼到下面的「職缺說明」");}),
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
-    speak,speakYating,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;stopNode();if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
+    speak,speakCloud,voiceCount:()=>Math.max(1,voices(false).length),speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;stopNode();if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.19 網頁版"};
+    version:()=>"1.20 網頁版"};
 })();

@@ -475,7 +475,7 @@ function offlineFollow(q,ans,p,used,level,ld,holes,opt={}){
   if(opt.burst&&ans.replace(/\s/g,"").length<opt.burst.length*45){const i=opt.burst.length-1;list.push(`我剛才問了${["","","兩","三","四"][opt.burst.length]}題，你沒有全部回答。${NTH[i]}題呢？${opt.burst[i]}`);}
   // 四成機會先用這個人的領導風格、權力距離或個人特質來問，讓不同面試官聽起來真的不一樣
   const F=ind&&focus(ind.focus),missF=F&&!F.re.test(ans);
-  if(ind&&p.id!=="warm"&&(ind.d.doubt>=4||ind.d.prior<=2)&&Math.random()<(ind.d.prior<=2?.35:.25)) list.push(pick(["你剛剛說的，有誰可以證明？","我要怎麼查證這件事？","這是你做的，還是別人做的？"]));
+  if(ind&&p.id!=="warm"&&(ind.d.doubt>=4||ind.d.prior<=2)&&Math.random()<(ind.d.prior<=2?.35:.25)) list.push(pick(["你剛剛說的，有誰可以證明？","你說的這些，我要怎麼查證？","你說的這些，都是你自己做的嗎？"]));
   const own=[ld,PD[opt.pd],trait(opt.tr),cult(opt.cult),missF&&F,ind&&bias(ind.bias)].filter(Boolean);
   if(own.length&&Math.random()<.4) list.push(...shuffle(own.map(x=>pick(x.hit))));
   // 同一個弱點出現第二次以上，直接點名
@@ -488,7 +488,7 @@ function offlineFollow(q,ans,p,used,level,ld,holes,opt={}){
   list.push(...own.map(x=>pick(x.hit)));
   if(opt.mb) list.push(pick(typeHits(opt.mb)));
   if(level>=3&&p.id!=="warm") list.push(...shuffle(p.hit),...q.f); else list.push(...q.f,...shuffle(p.hit));
-  return list.find(x=>!used.includes(x))||"";
+  return list.find(x=>!used.includes(x)&&!vague(q,ans,x))||"";
 }
 
 // ── 英文面試
@@ -811,7 +811,11 @@ function answerAsk(x,q,p,used,o={}){const T=ASK_T.find(y=>y[0]===x.topic),duty=x
   let second=null;const others=(o.members||[]).filter(m=>m.id!==p.id);if(others.length&&Math.random()<.5){const m=pick(others),l=fresh(SECOND[m.id]||[],used);if(l){used.push(l);second={by:m,say:l};}}
   return {say:s,second};}
 const MOREASK=["還有其他想問的嗎？","還有嗎？","你還想知道什麼？","其他呢？"];
-function clarify(q,used){const R=rulerOf(q),L=[`我想知道的是${R.want}。照你的理解回答就可以。`,`簡單說，請講${R.k==="situ"?"你會先做什麼、再做什麼":R.k==="view"?"你的想法和理由":"一件你真的做過的事"}。`,"對，你可以從這個方向回答。"];const s=fresh(L,used)||L[0];used.push(s);return s;}
+// 他聽不懂時，把眼前這一句換個說法講清楚，附一個起頭，不重念原題。ask 是他聽不懂的那一句
+const PLAIN=[[/一個人處理|哪一步|哪個部分|你自己做/,"我是問，哪些是你自己做的，哪些是跟別人一起做的。","這部分我負責的是"],[/證明|查證/,"我是問，有沒有紀錄、文件，或知道這件事的人。","可以看得到的紀錄是"],[/結果|不一樣|做得怎麼樣|最滿意/,"我是問，最後做成什麼樣子。","最後的結果是"],[/規模|幾個人|多久/,"我是問大概的數字，幾個人、幾天都可以，不用很準。","大約是"],[/第一步|先後|順序|先通知/,"我是問，你會先做什麼，再做什麼。","我會先"],[/最有關|為什麼想來|為什麼(要|想)/,"我是問，你做過的哪件事，剛好這份工作也用得到。","我做過的事情裡，跟這份工作最像的是"],[/改善|方法在改/,"我是問，你現在怎麼改。","我現在的做法是"]];
+function clarify(q,used,ask,n=1){const R=rulerOf(q),x=ask&&ask!==q.q&&PLAIN.find(y=>y[0].test(ask)),eg=x?x[2]:{intro:"我目前在",exp:"有一次",situ:"我會先",weak:"我比較弱的是",press:"當時的情況是",know:"第一步是"}[R.k]||"我的想法是";
+  const say=x?x[1]:R.k==="intro"?"簡單說，你是誰、做過什麼、為什麼想來。":R.k==="situ"||R.k==="know"?"簡單說，請講你會先做什麼、再做什麼。":R.k==="exp"?"簡單說，請講一件你真的做過的事，打工、社團或課業都可以。":R.k==="weak"?"簡單說，講一個你真的不擅長的地方，還有你怎麼改。":"簡單說，請講你的想法，加上一個理由。";
+  const s=n>1?`沒關係，我換個方式。你就從「${eg}」開始，接著說下去。`:say+`可以從「${eg}」開始說。`;used.push(s);return s;}
 // 英文反問
 const EN_ASKT=[["pay",/salary|pay\b|wage/i,"The salary follows the school's pay scale. Please check the notice and ask the personnel office."],["over",/overtime|weekend|working hours/i,"Usually regular hours, but we may ask you to help at events."],["train",/training|train me|learn/i,"Someone will show you the basic work. Please take notes and ask early."],["team",/team|colleague|co-?worker|how many people/i,"It is a small team, so people often help each other."],["duty",/duties|daily|typical day|responsib|what (will|would) I/i,"Mostly documents, budgets, meetings, and answering questions."],["hope",/expect|important|first (three )?months?|looking for/i,"In the first months, please learn the deadlines and don't miss them."],["result",/hear back|result|next step/i,"The office will contact you. Please check the notice for the date."]];
 function askEn(a,q){const n=enWords(a),t=a.toLowerCase();if(!n)return null;
@@ -852,11 +856,17 @@ const wordsOf=a=>[...new Set(((a||"").match(NOUN)||[]).concat(((a||"").match(/\d
 const SLOT={
  exp:[["who",/我(先|負責|自己|主動|去|把|用|做|整理|聯絡|打|寫|提|再)/,["「{w}」這件事，哪一步是你自己做的？","{w}是你一個人處理，還是有人跟你一起？"]],["result",/(結果|最後|後來|完成|成功|沒有再|減少|增加|提升|順利)/,["那「{w}」最後的結果是什麼？","{w}處理完之後，有什麼不一樣？"]],["num",/(\d|[一二兩三四五六七八九十百]+(個|人|位|天|場|件|次|萬|元|張))/,["「{w}」的規模多大？幾個人、幾天？","你花多久處理{w}？"]],["check",/(證明|紀錄|主管說|回饋|滿意|截圖|文件|被退件|確認)/,["「{w}」這件事，有什麼可以證明？","當時的主管會怎麼形容你處理{w}的方式？"]],["learn",/(學到|之後我|現在我|改成|從那次)/,["做完{w}，你後來改了什麼做法？"]]],
  situ:[["first",/(先|第一|馬上|立刻)/,["遇到{w}，你第一步做什麼？","先後順序是什麼？"]],["who",/(問|請示|確認|通知|回報|主管|承辦)/,["{w}這種事，你會先通知誰？","哪些你可以自己決定，哪些要先問？"]],["when",/(期限|之前|當天|小時|天內|分鐘|馬上)/,["你打算多久之內處理完{w}？"]],["record",/(紀錄|留|信件|簽|書面|截圖)/,["如果事後有人說你沒通知他，你拿什麼證明？"]],["back",/(回報|追蹤|再確認|結案|後續)/,["處理完{w}，你怎麼讓主管知道？"]]]};
-SLOT.weak=SLOT.press=SLOT.intro=SLOT.exp;SLOT.know=SLOT.situ;
+SLOT.know=SLOT.situ;
+// 自我介紹、缺點和被質疑，都不是在講「一件事」，要有自己的追問，不能套用經驗題的句子
+SLOT.intro=[["fit",/(貴校|貴單位|貴系|這個職缺|這份工作|這個職務|適合|應徵|想來)/,["你剛才說的這些，哪一項跟這份工作最有關？","聽完你的介紹，我想知道你為什麼想來我們這裡？"]],["who",/我(負責|主要|自己)/,["你提到「{w}」，你自己主要做哪個部分？"]],["result",/(結果|最後|完成|成功|減少|增加|提升|順利)/,["你剛才說的經歷裡，挑一件你最滿意的，簡單說一下。","你提到「{w}」，後來做得怎麼樣？"]],["num",/(\d|[一二兩三四五六七八九十]+(年|個月))/,["你剛才說的經歷，大概各做了多久？"]]];
+SLOT.weak=[["now",/(現在|目前|已經|改善|練習|開始|提醒自己)/,["你說的這一點，現在改善到哪裡了？","你用什麼方法在改？"]],["check",/(一次|曾經|有一回|那時|例如|比如)/,["這一點，在工作或學業上造成過什麼影響？","可以舉一次實際發生的情況嗎？"]]];
+SLOT.press=[["who",/(我當時|是我|我沒|我的)/,["先不談別人，你自己可以做得更好的是哪裡？"]],["check",/(因為|原因|考量)/,["可以說明一下原因嗎？"]],["result",/(後來|現在|之後|改)/,["在那之後，你有什麼改變？"]]];
+// 他還沒講到具體的事，就不能問「這件事」「那次」
+const NOEVENT=["intro","weak","press","view","odd","ask"],vague=(q,a,s)=>NOEVENT.includes(rulerOf(q).k)&&!wordsOf(a).length&&/(這|那)件事|(這|那)次|是你做的|當時的主管/.test(s);
 const TASTE={chase:["num","who"],doubt:["check","num"],cold:["result"],rush:["result","first"],pick:["check","who"],rule:["record","check","who"],push:["back","result"],warm:["learn","result"],drift:["first","result"]};
 // 每個候選追問算分，挑分數高又沒問過的；同分隨機
 function slotFollow(q,a,p,used,mem=[]){const L=SLOT[rulerOf(q).k];if(!L)return "";const W=wordsOf(a),old=mem.map(m=>m.w),w=W.find(x=>!old.includes(x)&&!/\d/.test(x))||W.find(x=>!/\d/.test(x))||"",C=[];
-  L.forEach(([k,r,T],i)=>{if(r.test(a))return;T.forEach(t=>{const has=t.includes("{w}");const s=t.replace(/「?\{w\}」?/g,m=>w?m.replace("{w}",w):"這件事").replace("這件事這件事","這件事").replace("這件事這種事","這種事");if(used.includes(s))return;C.push([s,(has&&w?2:0)+((TASTE[p.id]||[]).includes(k)?2:0)-i*.4+Math.random()*1.5]);});});
+  L.forEach(([k,r,T],i)=>{if(r.test(a))return;T.forEach(t=>{const has=t.includes("{w}");if(has&&!w&&NOEVENT.includes(rulerOf(q).k))return;const s=t.replace(/「?\{w\}」?/g,m=>w?m.replace("{w}",w):"這件事").replace("這件事這件事","這件事").replace("這件事這種事","這種事");if(used.includes(s)||vague(q,a,s))return;C.push([s,(has&&w?2:0)+((TASTE[p.id]||[]).includes(k)?2:0)-i*.4+Math.random()*1.5]);});});
   return C.length?C.sort((x,y)=>y[1]-x[1])[0][0]:"";}
 // ── 心情：開場隨機抽，之後依回答改變。全程不告訴應徵者
 const DAYS=[["calm","平靜",0,4],["good","心情不錯",12,2],["tired","有點累",-7,2],["hurry","趕著去開會",-5,1],["bad","前一場不太順",-13,1]];
@@ -875,7 +885,7 @@ const PAUSES=["（低頭寫字，沒有說話）","（看著資料，停了一�
 // 主要的追問：作風反應、缺項、記憶、換人觀點，依語氣抽
 function mindFollow(q,a,p,used,o){const T=o.tone,st=o.style,C=[];const base=()=>slotFollow(q,a,p,used,o.mem);
   if(q.pv&&deflects(a))return "";
-  if(st&&REACT[st]){const L=REACT[st][T==="soft"?0:T==="hard"?1:Math.random()<.5?0:1],s=fresh(L.map(x=>x.replace("{f}",(q.f||[])[0]||"")),used);if(s)C.push([s,3]);}
+  if(st&&REACT[st]){const L=REACT[st][T==="soft"?0:T==="hard"?1:Math.random()<.5?0:1],s=fresh(L.map(x=>x.replace("{f}",(q.f||[])[0]||"")),used);if(s&&!vague(q,a,s))C.push([s,3]);}
   const s=base();if(s)C.push([s,3.2]);
   const W=wordsOf(a),m=(o.mem||[]).filter(x=>x.qi!==o.qi&&!W.includes(x.w)&&!/\d/.test(x.w)&&!used.some(u=>u.includes("提到「"+x.w)));
   if(m.length&&o.qi>=1){const x=pick(m),who=x.by&&x.by!==p.name&&o.panel?`你剛才回答${x.by}時，提到「${x.w}」`:`你前面提到「${x.w}」`;C.push([who+pick(["。跟現在說的這件事，做法有什麼不一樣？","。那次的經驗，用在這裡會怎麼做？","。兩件事同時發生時，你先處理哪一件？"]),T==="hard"?1.6:1.2]);}
@@ -892,7 +902,7 @@ function fixReply(a,w){const no=/(不是|沒有|更正|其實|我說的是|可�
 // 壓力過頭：馬上停止扮演
 const DISTRESS=/(想死|不想活|活不下去|想結束生命|傷害自己|自殺|撐不下去了?|快崩潰|崩潰了)/;
 const isDistress=a=>DISTRESS.test(a||"")&&!/(學生|同學|家長|同事|他|她|有人|個案|民眾).{0,14}(想死|不想活|活不下去|想結束|傷害自己|自殺|撐不下去|崩潰)|(防治|宣導|講座|通報)/.test(a);
-const mindAI=(M,mem,p,level)=>`你此刻的心情指數 ${M.m}/100（越低越不耐煩）。絕對不要說出心情、情緒或分數，也不要用括號寫表情；只能從問話方式透出來：低的時候句子變短、追得更緊；高的時候願意多給一點空間。不得羞辱人。\n${mem.length?`應徵者今天講過的事（每位委員都聽到了，可以引用）：${mem.slice(-10).map(x=>x.w+(x.by?`（回答${x.by}時）`:"")).join("、")}。\n`:""}應徵者如果反問你，先用一兩句直接回答他的問題，再繼續。你不知道的學校事實、薪資數字或結果，要說需要確認，不可以編。不同性格對同一個問題可以有不同看法，但不要互相矛盾到讓人無法判斷規定。\n`;
+const mindAI=(M,mem,p,level)=>`你此刻的心情指數 ${M.m}/100（越低越不耐煩）。絕對不要說出心情、情緒或分數，也不要用括號寫表情；只能從問話方式透出來：低的時候句子變短、追得更緊；高的時候願意多給一點空間。不得羞辱人。\n${mem.length?`應徵者今天講過的事（每位委員都聽到了，可以引用）：${mem.slice(-10).map(x=>x.w+(x.by?`（回答${x.by}時）`:"")).join("、")}。\n`:""}應徵者還沒講到具體的一件事之前（例如只做了自我介紹），不可以說「這件事」「那次」，追問要讓人一聽就知道在問哪一段。他聽不懂你的問題時，換一個更簡單的說法，不要重複原句。應徵者如果反問你，先用一兩句直接回答他的問題，再繼續。你不知道的學校事實、薪資數字或結果，要說需要確認，不可以編。不同性格對同一個問題可以有不同看法，但不要互相矛盾到讓人無法判斷規定。\n`;
 // ── 委員討論：開會後看法會往多數那邊靠一點（群體極化）。最多 4 分
 function discuss(L){if(L.length<3)return L;const up=L.filter(x=>x.ok).length*2>L.length;return L.map(x=>{const lean=x.ok===up?2:3,t=clamp(x.total+(up?lean:-lean),0,100);return {...x,total0:x.total,total:t,ok:t>=60,moved:(t>=60)!==x.ok};});}
 // ── 從說話方式看狀態：拿自己的第一次回答當基準，不判斷情緒
@@ -1026,5 +1036,32 @@ function ytSplit(t,max=560){const o=[];let b="";for(const s of (t||"").match(/[^
 // speed 和一般相反：數字越小念得越快
 function ytParams(p,rate,mood,idx){const V=YT_VOICE[p.voice]||["zh_en_female_1"],r=(x,a,b)=>Math.round(Math.max(a,Math.min(b,x))*100)/100,m=typeof mood==="number"?mood:60,hard=m<30||(p.ind&&p.ind.rude);
   return {model:V[Math.abs(idx||0)%V.length],speed:r(1/(rate||1),.7,1.35),pitch:r(1+((p.pitch||1)-1)*.5,.85,1.15),energy:r(hard?1.25:m<45?1.12:m>75?.95:1,.9,1.3)};}
+// ═══ 1.20 免費語音：Gemini 免費層 → Azure 免費方案 F0 → 內建語音 ═══
+// 3.1 和 2.5 的語音預覽版 2026 年 12 月 18 日停用，這兩個是官方指定的接替，都有免費層
+const GEM_MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts"];
+// 每種個性固定一種聲音，同一場的個性不重複，所以聲音也不重複。[聲音, 性別, 說明]
+const GEM_VOICE={warm:["Sulafat","女","溫暖"],doubt:["Orus","男","堅定"],cold:["Schedar","男","平穩"],chase:["Kore","女","堅定"],rush:["Zephyr","女","明亮"],pick:["Pulcherrima","女","直接"],rule:["Gacrux","女","成熟"],drift:["Umbriel","男","隨和"],push:["Vindemiatrix","女","輕柔"],panel:["Erinome","女","清晰"]};
+const GEM_TONE={warm:"warm, gentle and encouraging",doubt:"skeptical and questioning, as if not convinced",cold:"cold, flat and reserved, with little emotion",chase:"focused and probing, pressing for details",rush:"impatient and hurried",pick:"critical and pointed",rule:"strict, formal and precise",drift:"absent-minded and only half interested",push:"discouraging, with a hint of resignation",panel:"professional and neutral"};
+// 語氣只寫在 style 欄位。本文會被逐字念出來，不能放指示；style 也不放任何應徵者的資料
+function gemStyle(p,mood,rate,text){const m=typeof mood==="number"?mood:60,r=rate||1,o=[GEM_TONE[p.id]||GEM_TONE.panel];
+  if(p.ind&&p.ind.rude)o.push("blunt and unfriendly");o.push(m<30?"clearly annoyed and losing patience, sharp":m<45?"slightly irritated and cool":m>75?"pleased and relaxed":"calm");
+  o.push(r>=1.12?"fast pace":r<=.92?"slow pace":"natural pace");
+  o.push(/[\u4e00-\u9fff]/.test(text||"中")?"native Taiwanese Mandarin accent as spoken in Taipei, soft retroflex consonants, no erhua, not a Beijing accent":"clear English with a light Taiwanese accent");
+  return "A school staff job interviewer in Taiwan. "+o.join("; ")+".";}
+// Azure 的台灣聲音全部列入。HD 不一定包含在免費方案，所以預設不用
+const AZ_HD="zh-TW-HsiaoChen:DragonLatestNeural",AZ_VOICES=[["zh-TW-HsiaoChenNeural","女","曉臻"],["zh-TW-HsiaoYuNeural","女","曉雨"],["zh-TW-YunJheNeural","男","雲哲"],[AZ_HD,"女","曉臻 HD"]];
+// 只有三種一般聲音，同一種聲音靠音高和語速（%）分成不同的人
+const AZ_CAST={warm:[0,8,-6],chase:[0,-3,10],panel:[0,2,0],rush:[1,8,18],pick:[1,-5,4],rule:[1,-13,-6],push:[1,1,-3],doubt:[2,-3,0],cold:[2,-14,-12],drift:[2,8,-5]};
+const AZ_EN={"zh-TW-HsiaoChenNeural":"en-US-JennyNeural","zh-TW-HsiaoYuNeural":"en-US-AriaNeural","zh-TW-YunJheNeural":"en-US-GuyNeural"};
+function azSegs(p,rate,text,hd){const c=AZ_CAST[p.id]||AZ_CAST.panel,v=AZ_VOICES[c[0]][0],k=(rate||1)/(p.base||1),r=Math.round(Math.max(-40,Math.min(60,((1+c[2]/100)*k-1)*100))),L=langSegs(text);
+  return (L.length?L:[{lang:"",text}]).map(g=>g.lang?{v:AZ_EN[v],t:g.text,p:c[1],r:Math.min(5,r)}:{v:hd&&c[0]===0?AZ_HD:v,t:g.text,p:c[1],r});}
+// Google 的每日次數在美國太平洋時間午夜重算
+function pacificMidnight(now){try{const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",hourCycle:"h23",hour:"numeric",minute:"numeric",second:"numeric"}),q={};f.formatToParts(new Date(now)).forEach(x=>{q[x.type]=+x.value;});return Math.floor(now/1000)*1000+((24-q.hour)*3600-q.minute*60-q.second)*1000;}catch(e){const d=new Date(now);d.setUTCHours(8,0,0,0);return +d>now?+d:+d+864e5;}}
+// 失敗後多久內不再試。day 今天用完、min 太頻繁、key 金鑰錯、model 沒有這個模型、slow 太久、net 斷線、bad 對方忙碌
+function ttsHold(kind,now,times,retry){const n=Math.max(1,times||1);return kind==="day"?pacificMidnight(now):kind==="key"?now+12*36e5:kind==="model"?now+864e5:kind==="slow"?now+18e5:kind==="min"?now+Math.min(36e5,Math.max(20,retry||60)*1000*Math.pow(3,n-1)):now+Math.min(18e5,6e4*Math.pow(3,n-1));}
+// 依序可以試的雲端語音；全部不行就用內建。inter＝正在口試，才用次數很少的 Gemini
+function ttsPlan({mode,has,region,blk,now,inter}){const ok=k=>!(blk[k]&&blk[k].until>now),o=[];if(mode==="phone")return o;if(mode==="yating"&&has("yating")&&ok("yt"))o.push("yt");
+  if(inter&&has("gemtts")&&ok("gem"))GEM_MODELS.forEach((m,i)=>ok("gem"+i)&&o.push("gem"+i));if(has("azspeech")&&/^[a-z0-9]{3,30}$/.test(region||"")&&ok("az"))o.push("az");return o;}
+const TTS_NAME={yt:"雅婷",gem0:"Gemini 語音",gem1:"Gemini 語音（備用）",az:"Azure 語音"},TTS_WHY={day:"今天的免費次數用完了",min:"用得太頻繁",key:"金鑰、地區不對，或額度用完",model:"找不到這個聲音或模型",slow:"太久沒有回應",net:"連不上",bad:"暫時不能用"};
 const ytCost=u=>Math.ceil(u*298*1.05/100000*10)/10;
-if(typeof module!=="undefined") module.exports={hardNeed,addHard,EVID,lights,GRADE,ABIL,abilOf,abilStats,realQuote,YT_VOICE,ytUnits,ytSplit,ytParams,ytCost,turnSizes,pickAskers,takeTurns,HAND,TAKE,EN_HAND,EN_TAKE,areas,isFiller,onPoint,OFFSAY,OFFEND,ROAST,ROASTEND,EN_ROAST,isRude,chide,RUDE_AI,rateSys,parseRate,midRate,rateTotal,styleEn,enReact,EN_REACT,LOADS,BREAKS,misremember,fixReply,isDistress,ASK_T,askOf,doneAsk,answerAsk,SECOND,MOREASK,clarify,askEn,enAnswer,styleOf,STYLENAME,REACT,wordsOf,slotFollow,DAYS,newMind,feel,tone,pressure,PAUSES,mindFollow,ackOf,mindAI,discuss,voiceState,mask,contact,maskCount,needOf,fitOf,NEED,RNAME,kindStats,pickKind,dayPlan,RULER,rulerOf,markQ,humble,deflects,RESCUE,AIM,aimOf,aimQuiz,DIM5,scoreTurn,ai100,fairScore,HIRE,verdict,oddOne,enPool,TEAMW,teamwork,enWords,lineLang,qLang,langSegs,engCheck,ENGC,EN_CUE,EN_END,EN_LAST,EN_CUTS,EN_SAY,enSay,EN_JABS,enFollow,buildEnglish,mixEnglish,JABS,STORIES,storyDone,storyFor,storyText,maxims,MAXIMS,PLANS,planFor,nextDue,dueNow,answeredWell,GAPS,FIXED,fixedScore,withClose,CULTS,cult,randCult,firstFix,FIXES,TACTICS,tactics,moodNote,DIALS,BASE,BIASES,FOCUS,bias,focus,makeInd,withInd,depthPlus,indAI,answerType,ATYPES,PD,TRAITS,trait,leadsFor,randPd,randTrait,randLead,blames,ROLES,makeMembers,TYPES,typeAI,extraQs,baseTitle,makeBurst,topicKw,unitCats,YEARS,LEADS,lead,HOLES,addHole,topHole,cleanJob,parseJob,withSchool,redact,parseResumeQ,resumeQPrompt,PERSONAS,buildSet,weakness,offlineFollow,stats,parseTurn,parseJSON,turnPrompt,reportPrompt,persona,speaker};
+if(typeof module!=="undefined") module.exports={GEM_MODELS,GEM_VOICE,GEM_TONE,gemStyle,AZ_HD,AZ_VOICES,AZ_CAST,azSegs,pacificMidnight,ttsHold,ttsPlan,TTS_NAME,TTS_WHY,hardNeed,addHard,EVID,lights,GRADE,ABIL,abilOf,abilStats,realQuote,YT_VOICE,ytUnits,ytSplit,ytParams,ytCost,turnSizes,pickAskers,takeTurns,HAND,TAKE,EN_HAND,EN_TAKE,areas,isFiller,onPoint,OFFSAY,OFFEND,ROAST,ROASTEND,EN_ROAST,isRude,chide,RUDE_AI,rateSys,parseRate,midRate,rateTotal,styleEn,enReact,EN_REACT,LOADS,BREAKS,misremember,fixReply,isDistress,ASK_T,askOf,doneAsk,answerAsk,SECOND,MOREASK,clarify,askEn,enAnswer,styleOf,STYLENAME,REACT,wordsOf,slotFollow,DAYS,newMind,feel,tone,pressure,PAUSES,mindFollow,ackOf,mindAI,discuss,voiceState,mask,contact,maskCount,needOf,fitOf,NEED,RNAME,kindStats,pickKind,dayPlan,RULER,rulerOf,markQ,humble,deflects,RESCUE,AIM,aimOf,aimQuiz,DIM5,scoreTurn,ai100,fairScore,HIRE,verdict,oddOne,enPool,TEAMW,teamwork,enWords,lineLang,qLang,langSegs,engCheck,ENGC,EN_CUE,EN_END,EN_LAST,EN_CUTS,EN_SAY,enSay,EN_JABS,enFollow,buildEnglish,mixEnglish,JABS,STORIES,storyDone,storyFor,storyText,maxims,MAXIMS,PLANS,planFor,nextDue,dueNow,answeredWell,GAPS,FIXED,fixedScore,withClose,CULTS,cult,randCult,firstFix,FIXES,TACTICS,tactics,moodNote,DIALS,BASE,BIASES,FOCUS,bias,focus,makeInd,withInd,depthPlus,indAI,answerType,ATYPES,PD,TRAITS,trait,leadsFor,randPd,randTrait,randLead,blames,ROLES,makeMembers,TYPES,typeAI,extraQs,baseTitle,makeBurst,topicKw,unitCats,YEARS,LEADS,lead,HOLES,addHole,topHole,cleanJob,parseJob,withSchool,redact,parseResumeQ,resumeQPrompt,PERSONAS,buildSet,weakness,offlineFollow,stats,parseTurn,parseJSON,turnPrompt,reportPrompt,persona,speaker};
