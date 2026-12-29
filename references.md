@@ -1,17 +1,17 @@
 # 參考文獻
 
-共 190 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
+共 196 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
 
 ## 先看這個：每筆讀到什麼程度
 
 | 標記 | 意思 | 筆數 |
 |---|---|---|
 | 全 | 讀過全文 | 4 |
-| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 7 |
-| 摘 | 讀過摘要、節錄或公開可見的部分 | 137 |
+| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 10 |
+| 摘 | 讀過摘要、節錄或公開可見的部分 | 140 |
 | 書 | 書目已核對，內容依一般教科書知識 | 22 |
 | 典 | 經典著作，書目與內容依教科書知識，沒有逐一核對原書 | 15 |
-| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 36 |
+| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 38 |
 | ◆ | 我們認為屬於心理、管理、社會、政治學的頂尖期刊，不是官方名單 | 37 |
 | 目 | 只核對書目，沒讀到摘要，沒有拿來支持任何功能 | 5 |
 
@@ -247,6 +247,15 @@
 - ★Rizzo, J. R., House, R. J., & Lirtzman, S. I. (1970). Role conflict and ambiguity in complex organizations. *Administrative Science Quarterly, 15*(2), 150–163. <https://doi.org/10.2307/2391486>〔書〕
 - Spence, M. (1973). Job market signaling. *The Quarterly Journal of Economics, 87*(3), 355–374. <https://doi.org/10.2307/1882010>〔書〕
 - Thomas, K. W., & Kilmann, R. H. (1974). *Thomas-Kilmann conflict mode instrument*. Xicom.〔典〕
+
+## 題目要多、要有難題（1.19）
+
+- ★Conway, J. M., Jako, R. A., & Goodman, D. F. (1995). A meta-analysis of interrater and internal consistency reliability of selection interviews. *Journal of Applied Psychology, 80*(5), 565–579. <https://doi.org/10.1037/0021-9010.80.5.565>〔摘〕
+- Eva, K. W., Reiter, H. I., Rosenfeld, J., & Norman, G. R. (2004). The relationship between interviewers' characteristics and ratings assigned during a multiple mini-interview. *Academic Medicine, 79*(6), 602–609. <https://doi.org/10.1097/00001888-200406000-00021>〔法〕
+- Guadagnoli, M. A., & Lee, T. D. (2004). Challenge point: A framework for conceptualizing the effects of various practice conditions in motor learning. *Journal of Motor Behavior, 36*(2), 212–224. <https://doi.org/10.3200/jmbr.36.2.212-224>〔摘〕
+- Hissbach, J. C., Sehner, S., Harendza, S., & Hampe, W. (2014). Cutting costs of multiple mini-interviews – changes in reliability and efficiency of the Hamburg medical school admission test between two applications. *BMC Medical Education, 14*, Article 54. <https://doi.org/10.1186/1472-6920-14-54>〔法〕
+- ★Keith, N., & Frese, M. (2008). Effectiveness of error management training: A meta-analysis. *Journal of Applied Psychology, 93*(1), 59–69. <https://doi.org/10.1037/0021-9010.93.1.59>〔摘〕
+- Soderstrom, N. C., & Bjork, R. A. (2015). Learning versus performance: An integrative review. *Perspectives on Psychological Science, 10*(2), 176–199. <https://doi.org/10.1177/1745691615569000>〔法〕
 
 ## 法規與網路資料（題目方向用，不是學術研究）
 

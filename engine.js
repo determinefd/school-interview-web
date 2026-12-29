@@ -519,12 +519,20 @@ function buildEnglish(all,count,school,o){const P=enPool(all,school,o),a=P.find(
 // 中文面試裡突然問英文：換掉中間的一般題，保留開場、收尾和依履歷或參數出的題目
 function mixEnglish(qs,all,school,num,o){const P=shuffle(enPool(all,school,o).filter(x=>x.en!=="close")),free=[];
   qs.forEach((x,i)=>{if(i>0&&x.c!=="close"&&!(i===qs.length-1&&qs.length<3))free.push(i);});
+  const save=shuffle(free.filter(i=>qs[i].d>=3)).slice(0,qs.length>=8?2:1);save.forEach(i=>free.splice(free.indexOf(i),1));   // 英文題不能把僅有的難題蓋掉
   const plain=free.filter(i=>{const x=qs[i];return !x.kind&&!x.gen&&!x.s&&!x.pw&&!x.tr&&!x.bs&&!x.cu;});
-  const n=num||(qs.length>=5?1+Math.floor(Math.random()*2):1),at=shuffle(plain).concat(shuffle(free.filter(i=>!plain.includes(i)))).slice(0,n);
+  const n=num||Math.min(Math.max(1,plain.length),qs.length>=5?1+Math.floor(Math.random()*2):1),at=shuffle(plain.filter(i=>!(qs[i].d>=3))).concat(shuffle(plain.filter(i=>qs[i].d>=3)),shuffle(free.filter(i=>!plain.includes(i)))).slice(0,n);
   return qs.map((x,i)=>{const j=at.indexOf(i);return j<0||!P[j]?x:{...P[j],own:x.own};});}
 // 突發怪題：隨機換掉中間一題，保留開場、收尾、英文題和依履歷出的題目
 function oddOne(qs,all,n=1){const P=shuffle(all.filter(x=>x.c==="life"&&!x.lang)),ok=x=>!x.lang&&!x.kind&&!x.gen&&!x.s&&!x.pw&&!x.tr&&!x.bs&&!x.cu&&x.c!=="close";
   let at=shuffle(qs.map((x,i)=>i).filter(i=>i>0&&ok(qs[i]))).slice(0,n);if(!at.length)return qs;return qs.map((x,i)=>{const j=at.indexOf(i);return j<0||!P[j]?x:{...P[j],own:x.own};});}
+// 每場一定有難題（1.19）。真的口試不會讓你一直抽到簡單題。難度 1 到 3 是本 App 標的，不是統計出來的
+const hardNeed=n=>n<3?0:Math.random()<.1?Math.ceil(n/2):n>=8?2:1;   // 約十場有一場整場偏難
+function addHard(qs,all,need,o={}){const own=x=>x.kind||x.gen||x.s||x.pw||x.tr||x.bs||x.cu||x.w||x.tn,k12=isK12(o.school||"大學"),have=qs.filter((x,i)=>i>0&&x.d>=3).length;let left=need-have;if(left<=0)return qs;
+  const tp=new Set(qs.map(x=>x.tp).filter(Boolean)),ids=new Set(qs.map(x=>x.id)),P=shuffle(all.filter(x=>x.d>=3&&!x.lang&&!own(x)&&!ids.has(x.id)&&!["illegal","close","life","resume","intro","lead","culture"].includes(x.c)&&(!o.cats||!o.cats.length||o.cats.includes(x.c))&&(x.r==="both"||x.r===o.role)&&(!x.lv||(x.lv==="k")===k12)&&(!o.years||!x.ex||x.ex===(o.years==="none"?"n":"e"))&&!(o.years==="none"&&/(上一份工作|前主管|前一份|換工作很頻繁)/.test(x.q))));
+  const out=qs.slice(),can=i=>i>0&&!(out[i].d>=3)&&!out[i].lang&&!["close","life","intro"].includes(out[i].c),at=shuffle(out.map((x,i)=>i).filter(can)),order=at.filter(i=>!own(out[i])&&out[i].c!=="resume").concat(at.filter(i=>own(out[i])&&out[i].c!=="resume").sort((a,b)=>(out[a].w?1:0)-(out[b].w?1:0)),at.filter(i=>out[i].c==="resume"));
+  for(const i of order){if(!left)break;const fit=x=>!(x.tp&&tp.has(x.tp)),y=P.find(x=>fit(x)&&x.c===out[i].c)||P.find(fit);if(!y)break;P.splice(P.indexOf(y),1);if(y.tp)tp.add(y.tp);out[i]={...y,...(out[i].own===undefined?{}:{own:out[i].own})};left--;}
+  return out;}
 // ── 這題在考什麼（ATIC）：依類別整理，是我們的判斷，真的面試官可能另有用意
 const AIM={intro:"能不能抓重點、為什麼想來",exp:"是不是真的做過",doc:"細心和公文流程",money:"守不守規定、誠不誠實",proj:"會不會管進度和期限",event:"統籌和臨場應變",comm:"服務態度和說話的分寸",crisis:"慌亂時的先後順序",ethic:"誠信和保密",tool:"工具能不能馬上用",press:"被質疑時穩不穩",illegal:"守不守得住界線",close:"有沒有認真了解這份工作",resume:"履歷是不是真的",culture:"適不適應這個單位",lead:"跟主管能不能配合",att:"責任感和穩定度",thesis:"能不能把複雜的事講清楚",rel:"怎麼和人相處、處理衝突",team:"實際的合作行為",univ:"懂不懂大學怎麼運作",acad:"教務規定和細心",stu:"對學生的態度和界線",intl:"跨文化溝通",res:"支援研究的條理",hr:"公平和保密",gen:"安全和現場處理",k12:"學生安全和跟家長溝通",life:"臨場反應和分寸",stress:"怎麼面對壓力",office:"電腦實作能力",self:"能不能抓重點、為什麼想來",why:"有沒有認真了解這份工作",serve:"服務態度和說話的分寸",mail:"寫得清不清楚",day:"責任感和穩定度"};
 const aimOf=q=>q?AIM[q.lang==="en"&&q.en?q.en:q.c]||"":"";
@@ -957,9 +965,9 @@ const GRADE=m=>m>=4?"優":m>=3?"可":"弱";
 const ABIL=[["comm","溝通應對"],["calm","抗壓穩定"],["proc","程序細心"],["team","合作配合"]];
 function abilOf(q,k){const c=(q&&q.c)||"";if(["odd","pv","ask","en","intro"].includes(k))return "";if(k==="press"||k==="weak"||["press","crisis","stress"].includes(c))return "calm";if(["team","lead","culture"].includes(c))return "team";if(["comm","stu","rel"].includes(c))return "comm";if(["doc","money","proj","event","ethic","tool","office","acad","hr","gen","res","intl"].includes(c))return "proc";return "";}
 function abilStats(L,find){const o={};ABIL.forEach(([k])=>o[k]=[]);
-  (L||[]).filter(r=>!r.again).slice(0,20).forEach((r,s)=>{const by={};(r.turns||[]).forEach(t=>{(by[t.qi]=by[t.qi]||[]).push(t);});Object.values(by).forEach(T=>{const q=find(T[0]),R=rulerOf(q,T[0].q),a=abilOf(q,R.k),m=a&&markQ(T,q);if(m)o[a].push({s,x:(m.pub-1)/4,w:(T[0].rt?1:.5)*Math.pow(.9,s)});});});
+  (L||[]).filter(r=>!r.again).slice(0,20).forEach((r,s)=>{const by={};(r.turns||[]).forEach(t=>{(by[t.qi]=by[t.qi]||[]).push(t);});Object.values(by).forEach(T=>{const q=find(T[0]),R=rulerOf(q,T[0].q),a=abilOf(q,R.k),m=a&&markQ(T,q);if(m)o[a].push({s,h:q&&q.d>=3?1:0,x:(m.pub-1)/4,w:(T[0].rt?1:.5)*Math.pow(.9,s)});});});
   const est=A=>{const w=A.reduce((n,y)=>n+y.w,0);return (A.reduce((n,y)=>n+y.x*y.w,0)+1)/(w+2);};
-  return ABIL.map(([k,name])=>{const A=o[k],S=new Set(A.map(y=>y.s)).size,sure=A.length>=4&&S>=2,v=est(A),B=A.filter(y=>y.s>Math.min(...A.map(z=>z.s))),d=sure&&B.length>=3?v-est(B):0;return {k,name,n:A.length,sure,v:Math.round(v*100),d:d>=.04?1:d<=-.04?-1:0};});}
+  return ABIL.map(([k,name])=>{const A=o[k],S=new Set(A.map(y=>y.s)).size,sure=A.length>=4&&S>=2,v=est(A),B=A.filter(y=>y.s>Math.min(...A.map(z=>z.s))),d=sure&&B.length>=3?v-est(B):0;return {k,name,n:A.length,hard:A.reduce((n,y)=>n+y.h,0),sure,v:Math.round(v*100),d:d>=.04?1:d<=-.04?-1:0};});}
 // ── 逐題評分：先看有沒有答到，再對照文字標準給分，要引用原句。上限由程式強制執行，不靠 AI 自律
 const ONCAP={yes:5,late:4,part:3,no:1};
 // way：標準的排列方式。0 從低到高，1 從高到低，2 從中間開始。三種各評一次，減少排列順序造成的偏差
@@ -991,8 +999,10 @@ const midRate=L=>L.slice().sort((a,b)=>a.m-b.m)[(L.length-1)>>1];
 function rateTotal(L){const n=L.length,off=L.filter(x=>x.on==="no").length,raw=Math.round(L.reduce((s,x)=>s+x.m,0)/n*20),cap=off>0&&off*3>=n;return {total:cap?Math.min(59,raw):raw,off,n,cap:cap&&raw>59};}
 // ═══ 1.14 同一位委員連問幾題，再換人 ═══
 // 把 n 題切成幾段，每段 2 到 4 題。只有 3 題時，一位問完，或 2 題加 1 題
-function turnSizes(n){if(n<=2)return n>0?[n]:[];if(n===3)return Math.random()<.5?[3]:[2,1];
-  const o=[];let left=n;while(left>0){const ok=[2,3,3,4].filter(x=>x===left||left-x>=2);const x=pick(ok);o.push(x);left-=x;}return o;}
+function turnSizes(n,people){if(n<=2)return n>0?[n]:[];if(n===3)return Math.random()<.5?[3]:[2,1];
+  const one=()=>{const o=[];let left=n;while(left>0){const ok=[2,3,3,4].filter(x=>x===left||left-x>=2);const x=pick(ok);o.push(x);left-=x;}return o;};
+  let o=one();if(people)for(let i=0;i<40&&o.length>people;i++)o=one();if(people&&o.length>people){const b=Math.floor(n/people),r=n%people;o=shuffle(Array.from({length:people},(_,i)=>b+(i<r?1:0)));}   // 主問的人不能比委員多，不然會有人又跳回來問
+  return o;}
 // 這場由誰主問：第一位主持，其餘隨機。其他委員仍會插話、打分數
 const pickAskers=(m,k)=>[0].concat(shuffle(m.map((x,i)=>i).slice(1))).slice(0,Math.max(1,Math.min(k,m.length)));
 // 排成一段一段。第一題和收尾題的位置不動，指定職位的題目一定由那個人問
@@ -1017,4 +1027,4 @@ function ytSplit(t,max=560){const o=[];let b="";for(const s of (t||"").match(/[^
 function ytParams(p,rate,mood,idx){const V=YT_VOICE[p.voice]||["zh_en_female_1"],r=(x,a,b)=>Math.round(Math.max(a,Math.min(b,x))*100)/100,m=typeof mood==="number"?mood:60,hard=m<30||(p.ind&&p.ind.rude);
   return {model:V[Math.abs(idx||0)%V.length],speed:r(1/(rate||1),.7,1.35),pitch:r(1+((p.pitch||1)-1)*.5,.85,1.15),energy:r(hard?1.25:m<45?1.12:m>75?.95:1,.9,1.3)};}
 const ytCost=u=>Math.ceil(u*298*1.05/100000*10)/10;
-if(typeof module!=="undefined") module.exports={EVID,lights,GRADE,ABIL,abilOf,abilStats,realQuote,YT_VOICE,ytUnits,ytSplit,ytParams,ytCost,turnSizes,pickAskers,takeTurns,HAND,TAKE,EN_HAND,EN_TAKE,areas,isFiller,onPoint,OFFSAY,OFFEND,ROAST,ROASTEND,EN_ROAST,isRude,chide,RUDE_AI,rateSys,parseRate,midRate,rateTotal,styleEn,enReact,EN_REACT,LOADS,BREAKS,misremember,fixReply,isDistress,ASK_T,askOf,doneAsk,answerAsk,SECOND,MOREASK,clarify,askEn,enAnswer,styleOf,STYLENAME,REACT,wordsOf,slotFollow,DAYS,newMind,feel,tone,pressure,PAUSES,mindFollow,ackOf,mindAI,discuss,voiceState,mask,contact,maskCount,needOf,fitOf,NEED,RNAME,kindStats,pickKind,dayPlan,RULER,rulerOf,markQ,humble,deflects,RESCUE,AIM,aimOf,aimQuiz,DIM5,scoreTurn,ai100,fairScore,HIRE,verdict,oddOne,enPool,TEAMW,teamwork,enWords,lineLang,qLang,langSegs,engCheck,ENGC,EN_CUE,EN_END,EN_LAST,EN_CUTS,EN_SAY,enSay,EN_JABS,enFollow,buildEnglish,mixEnglish,JABS,STORIES,storyDone,storyFor,storyText,maxims,MAXIMS,PLANS,planFor,nextDue,dueNow,answeredWell,GAPS,FIXED,fixedScore,withClose,CULTS,cult,randCult,firstFix,FIXES,TACTICS,tactics,moodNote,DIALS,BASE,BIASES,FOCUS,bias,focus,makeInd,withInd,depthPlus,indAI,answerType,ATYPES,PD,TRAITS,trait,leadsFor,randPd,randTrait,randLead,blames,ROLES,makeMembers,TYPES,typeAI,extraQs,baseTitle,makeBurst,topicKw,unitCats,YEARS,LEADS,lead,HOLES,addHole,topHole,cleanJob,parseJob,withSchool,redact,parseResumeQ,resumeQPrompt,PERSONAS,buildSet,weakness,offlineFollow,stats,parseTurn,parseJSON,turnPrompt,reportPrompt,persona,speaker};
+if(typeof module!=="undefined") module.exports={hardNeed,addHard,EVID,lights,GRADE,ABIL,abilOf,abilStats,realQuote,YT_VOICE,ytUnits,ytSplit,ytParams,ytCost,turnSizes,pickAskers,takeTurns,HAND,TAKE,EN_HAND,EN_TAKE,areas,isFiller,onPoint,OFFSAY,OFFEND,ROAST,ROASTEND,EN_ROAST,isRude,chide,RUDE_AI,rateSys,parseRate,midRate,rateTotal,styleEn,enReact,EN_REACT,LOADS,BREAKS,misremember,fixReply,isDistress,ASK_T,askOf,doneAsk,answerAsk,SECOND,MOREASK,clarify,askEn,enAnswer,styleOf,STYLENAME,REACT,wordsOf,slotFollow,DAYS,newMind,feel,tone,pressure,PAUSES,mindFollow,ackOf,mindAI,discuss,voiceState,mask,contact,maskCount,needOf,fitOf,NEED,RNAME,kindStats,pickKind,dayPlan,RULER,rulerOf,markQ,humble,deflects,RESCUE,AIM,aimOf,aimQuiz,DIM5,scoreTurn,ai100,fairScore,HIRE,verdict,oddOne,enPool,TEAMW,teamwork,enWords,lineLang,qLang,langSegs,engCheck,ENGC,EN_CUE,EN_END,EN_LAST,EN_CUTS,EN_SAY,enSay,EN_JABS,enFollow,buildEnglish,mixEnglish,JABS,STORIES,storyDone,storyFor,storyText,maxims,MAXIMS,PLANS,planFor,nextDue,dueNow,answeredWell,GAPS,FIXED,fixedScore,withClose,CULTS,cult,randCult,firstFix,FIXES,TACTICS,tactics,moodNote,DIALS,BASE,BIASES,FOCUS,bias,focus,makeInd,withInd,depthPlus,indAI,answerType,ATYPES,PD,TRAITS,trait,leadsFor,randPd,randTrait,randLead,blames,ROLES,makeMembers,TYPES,typeAI,extraQs,baseTitle,makeBurst,topicKw,unitCats,YEARS,LEADS,lead,HOLES,addHole,topHole,cleanJob,parseJob,withSchool,redact,parseResumeQ,resumeQPrompt,PERSONAS,buildSet,weakness,offlineFollow,stats,parseTurn,parseJSON,turnPrompt,reportPrompt,persona,speaker};
