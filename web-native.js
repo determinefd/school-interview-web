@@ -56,13 +56,13 @@ if(window.top!==window.self){
     finally{clearTimeout(t);}
   }
   const need=s=>{if(!(s||"").trim())throw new Fail("AI 沒有回覆內容");return s;};
-  async function chat(p,model,sys,msgs,max){
+  async function chat(p,model,sys,msgs,max,steady){
     if(!NAME[p])throw new Fail("網頁版不支援這個服務");
     if(!/^[A-Za-z0-9._:-]{2,120}$/.test(model||""))throw new Fail("請先到設定選擇模型");
     if(p==="gemini"){const r=await http(p,G+"/models/"+model+":generateContent",{systemInstruction:{parts:[{text:sys}]},contents:msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:Array.isArray(m.content)?m.content:[{text:m.content}]})),generationConfig:{maxOutputTokens:max*2}});
       const c=(r.candidates||[])[0],ps=c&&c.content&&c.content.parts||[];return need(ps.filter(x=>!x.thought).map(x=>x.text||"").join(""));}
     if(p==="claude"){const r=await http(p,C+"/messages",{model,max_tokens:max*2,system:sys,messages:msgs});return need((r.content||[]).filter(x=>x.type==="text").map(x=>x.text).join(""));}
-    const r=await http(p,(p==="mine"?M:O)+"/chat/completions",{model,max_completion_tokens:max*2,messages:[{role:"system",content:sys}].concat(msgs)});const m=((r.choices||[])[0]||{}).message;return need(m&&m.content);
+    const r=await http(p,(p==="mine"?M:O)+"/chat/completions",{model,max_completion_tokens:max*2,messages:[{role:"system",content:sys}].concat(msgs),...(steady&&p==="mine"?{temperature:0}:{})});const m=((r.choices||[])[0]||{}).message;return need(m&&m.content);
   }
   async function models(p){
     if(p==="mine")return ["gemma-4"];
@@ -149,12 +149,12 @@ if(window.top!==window.self){
     finally{clearTimeout(t);}}
   window.Native={
     hasKey:p=>!!getKey(p),askKey:keyDialog,clearKey:p=>setKey(p,""),
-    callAI:(id,p,m,sys,msgs,max)=>reply(id,()=>chat(p,m,sys,JSON.parse(msgs),max)),
+    callAI:(id,p,m,sys,msgs,max,steady)=>reply(id,()=>chat(p,m,sys,JSON.parse(msgs),max,steady)),
     quota:id=>reply(id,async()=>JSON.stringify(await http("mine",M+"/usage"))),
     listModels:(id,p)=>reply(id,async()=>JSON.stringify(await models(p))),
     openJob:id=>reply(id,()=>{throw new Fail("網頁版不能自動讀網址，請把公告內容貼到下面的「職缺說明」");}),
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
     speak,speakYating,speakAzure:speak,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;stopNode();if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.16 網頁版"};
+    version:()=>"1.17 網頁版"};
 })();

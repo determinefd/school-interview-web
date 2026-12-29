@@ -4,7 +4,7 @@ const N=window.Native||null;           // Android 原生橋接
 // ── 儲存（只在手機本機）
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){toast("儲存空間不足，這筆沒有存到");return false;}}};
-const DEF={date:"",minePct:100,eng:"rand",odd:"some",introT:"rand",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:5,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
+const DEF={date:"",minePct:100,eng:"rand",odd:"some",introT:"rand",prepT:"",reflect:true,role:"admin",school:"大學",level:2,persona:"rand",count:5,follow:2,cats:[],target:"",unit:"",lead:"",pd:"",trait:"",cult:"",grip:true,weak:[],jobUrl:"",azRes:"",azDep:"",azRegion:"",voice:"phone",title:"",thesis:"",years:"",mbti:"",psize:0,burst:true,profile:"",job:"",provider:"gemini",models:{},speed:1,subtitle:true,cap:120};
 let S=Object.assign({},DEF,store.get("settings",{}));
 // 1.5 起預設隨機面試官。舊設定只改這一次，之後照使用者選的
 if(!S.v15){S.v15=1;if(S.persona!=="panel")S.persona="rand";store.set("settings",S);}
@@ -60,8 +60,8 @@ const swapCard=()=>h("div",{cls:"card"},h("b",{},"今天的雲端額度用完了
 const aiReady=()=>!mineOut()&&hasKey()&&!!S.models[S.provider]&&(S.provider!=="azure"||!!S.azRes.trim());
 function takeQuota(){const d=new Date().toDateString();let u=store.get("usage",{d,n:0});if(u.d!==d)u={d,n:0};if(u.n>=S.cap)throw new Error("今天的 AI 次數已達你設定的上限");u.n++;store.set("usage",u);}
 // 送出前最後一關：對話遮名字和聯絡方式，指示裡只遮聯絡方式
-async function ai(system,msgs,max){const mine=S.provider==="mine";if(!mine)takeQuota();else if(!QT)await refreshQuota();
-  try{return await native("callAI",prov(),mine?"gemma-4"+(QT?":"+mineLimit():""):S.models[S.provider],contact(system),JSON.stringify(msgs.map(m=>({...m,content:typeof m.content==="string"?mask(m.content):m.content}))),max);}
+async function ai(system,msgs,max,steady){const mine=S.provider==="mine";if(!mine)takeQuota();else if(!QT)await refreshQuota();
+  try{return await native("callAI",prov(),mine?"gemma-4"+(QT?":"+mineLimit():""):S.models[S.provider],contact(system),JSON.stringify(msgs.map(m=>({...m,content:typeof m.content==="string"?mask(m.content):m.content}))),max,!!steady);}
   catch(e){if(mine&&/^今天的雲端額度/.test(e.message)){store.set("mineOut",new Date().toISOString().slice(0,10));if(view==="home"||view==="set")redraw();}throw e;}finally{if(mine)refreshQuota();}}
 let speakId=0,sayTok=0;
 // 同一個人說中文和英文，聲音的性別要一致
@@ -147,7 +147,8 @@ const VIEWS={
   field("職缺說明","job","也可以直接把工作內容貼在這裡"),
   h("h2",{},"學校類型"),chips(["大學","高中職","國中","國小"].map(x=>[x,x]),S.school,v=>setv("school",v)),
   h("h2",{},"你的工作年資"),chips([["none","沒有工作經驗"],["lt1","不到 1 年"],["y3","1 到 3 年"],["y5","3 年以上"]],S.years,v=>setv("years",S.years===v?"":v)),
-  h("h2",{},"自我介紹限時"),chips([["rand","隨機 1、3、5 分鐘"],[60,"1 分鐘"],[180,"3 分鐘"],[300,"5 分鐘"],["","不限時"]],S.introT,v=>setv("introT",v)),h("p",{cls:"mute"},"按下「開始回答」就倒數，時間到自動停止。只有自我介紹會限時。"),
+  h("h2",{},"自我介紹限時"),chips([["rand","隨機 1、3、5 分鐘"],[60,"1 分鐘"],[180,"3 分鐘"],[300,"5 分鐘"],["","不限時"]],S.introT,v=>setv("introT",v)),h("p",{cls:"mute"},"按下「開始回答」就倒數，時間到自動停止。只有自我介紹會限時。五分鐘不用講滿，重點說完就可以停。"),
+  h("h2",{},"回答前先準備"),chips([["","不要，直接回答"],[60,"每題給 60 秒"]],S.prepT,v=>setv("prepT",v)),h("p",{cls:"mute"},"剛開始練時可以先想再說，想好了隨時能開始。真的口試多半不會給你時間，熟了就關掉。"),
   h("h2",{},"突發怪題"),chips([["","不要"],["some","偶爾出現"],["often","每場都有"]],S.odd,v=>setv("odd",v)),h("p",{cls:"mute"},"像是「你家有幾個兄弟姊妹」「會不會抽菸」「你是哪一種廚房用具」。私人問題可以練習婉拒。"),
   h("label",{cls:"switch"},"看結果前，先自己檢討一分鐘",h("input",{type:"checkbox",checked:S.reflect,on:{change:e=>{S.reflect=e.target.checked;save();}}})),
   h("h2",{},"題目類別"),h("p",{cls:"mute"},"都不選就是綜合出題。「不當提問」和「收尾」只有選了才會出現，「怪題與私人問題」由上面的突發怪題控制。"),
@@ -242,6 +243,8 @@ const VIEWS={
      "從做得到的開始：自己成功的經驗是信心的主要來源之一（Bandura，1977，Psychological Review）。"].map(x=>h("li",{},x))),
    h("h2",{},"研究依據"),btn("看完整參考文獻",()=>go("refs"),"btn sub"),h("p",{cls:"mute"},"領導風格 15 種，出處寫在每一種的說明裡。威權、仁慈、德行：樊景立、鄭伯壎的家長式領導三元模式（2000）。轉型、交易、放任：Bass 與 Avolio 的全範圍領導。面試官 16 型：取自 MBTI 的四個向度。研究指出它的類型測量並不穩定，不適合用來篩選人，所以這裡只當成說話風格。性格描述：五大人格，參考 Judge 等人（2002）的統合分析。組織文化：Cameron 與 Quinn 的競值架構。"),
    h("p",{cls:"mute"},"隨機參數與偏誤：面試官情緒不穩會影響對應徵者的評價（Personality and Individual Differences，2004）；故事、類似故事與自我描述的區分（Computers in Human Behavior Reports，2025）；經驗題、情境題與背景題的比較（Journal of Business Research，2019）；主管人格與不當督導（Current Opinion in Psychology，2025）。以上在 ScienceDirect 只讀到摘要。把研究轉成 1 到 5 的參數是本 App 的設計。"),
+   h("p",{cls:"mute"},"AI 評分怎麼做才穩：Stockdale、Hickman 與 Liu（2026，Journal of Applied Psychology）建議寫清楚標準、一次只評一個回答、隨機程度設為 0、合併多次結果，並且用來輔助真人，不是取代。本 App 照著做，但自己的分數還沒有和真人比對過。追問：Brosy 等（2020）讓面試官在回答不具體時追問，每題最多兩次，說出具體故事的比例由 62% 升到 85%。準備時間：Basch 等（2021）給 60 秒準備的人表現較好，但緊張沒有減少。回答長度：Orji（2025，博士論文）限時一、三、五分鐘裡，三分鐘表現最好，實際大約講兩分鐘。"),
+   h("p",{cls:"mute"},"練習有沒有用：接受口試教練的人表現較好，Maurer 等（1998、2001，Journal of Applied Psychology）；和虛擬面試官練過的人比只看教材的人好，Langer 等（2016）；模擬練習的統合分析，Chernikova 等（2020，Review of Educational Research）。這些研究用的不是本 App，不能當成本 App 有效的證明，也不能保證錄取。面試官很兇能不能練膽量，目前沒有找到好的證據。"),
    h("p",{cls:"mute"},"面談前印象：Dipboye（1982，Academy of Management Review）。開放傾聽：Detert 與 Burris（2007，Academy of Management Journal）。建言方式：Annual Review of Organizational Psychology and Organizational Behavior（2019）。知識分享與隱藏：Journal of Innovation & Knowledge（2023、2024）。面試焦慮：McCarthy 與 Goffin（2004）、Powell 等（2018）、政大論文。面試信心與回饋：Petruzziello 等（2021）。印象管理：Peck 與 Levashina（2017，讀過全文）、政大論文。其餘多數只讀到摘要。"),
    h("p",{cls:"mute"},"組織文化：競值架構（Cameron 與 Quinn）；人與組織適配：O'Reilly、Chatman 與 Caldwell（1991，Academy of Management Journal）；用文化相似挑人：Rivera（2012，American Sociological Review）；台灣學校：吳勁甫、張德銳（2024，教育行政與評鑑學刊）、教育研究與發展期刊（2025）。"),
    h("p",{cls:"mute"},"台灣情境：人情與面子，黃光國（1987，American Journal of Sociology）；集體與個人取向，Oyserman 等（2002，Psychological Bulletin）；基層公務人員的裁量，Lipsky（1980）；前台與後台，Goffman。2025 年一項 102 國研究指出，「西方個人主義、東方集體主義」是過度簡化，所以兩種取向都可能抽到。行政中立題依公務人員行政中立法第 17 條與銓敘部問答撰寫，是否準用要看進用方式。"),
@@ -258,7 +261,7 @@ const VIEWS={
    h("p",{cls:"mute"},"面試官的對話方式是依這些分類設計的練習角色，不能用來判斷真人的性格。"),
    h("p",{cls:"mute"},"題庫提到的法規以 2026 年 12 月查到的資料為準，面試前請再確認最新規定。")];},
  iv(){return IV.el;},
- refs(){const N=window.REFS.reduce((n,x)=>n+x[1].length,0),web=/^http/.test(location.protocol),LV={"全":"讀過全文","摘":"讀過摘要或節錄","書":"依教科書知識","典":"經典，未逐一核對","目":"只核對書目"};
+ refs(){const N=window.REFS.reduce((n,x)=>n+x[1].length,0),web=/^http/.test(location.protocol),LV={"全":"讀過全文","法":"讀過方法、結果和結論","摘":"讀過摘要或節錄","書":"依教科書知識","典":"經典，未逐一核對","目":"只核對書目"};
   return [h("div",{cls:"top"},h("h1",{},"參考文獻"),btn("回設定",()=>go("set"),"link")),h("p",{cls:"mute"},`共 ${N} 筆。★ 在 Financial Times 研究排名採用的 50 種期刊內；◆ 我們認為的心理、管理、社會、政治學頂尖期刊，不是官方名單。`),
    h("p",{cls:"mute"},"研究說的是整體傾向。轉成分數、機率和對話規則，是本 App 的設計，沒有做過效度驗證。"),
    window.REFS.map(([t,L])=>h("details",{cls:"box"},h("summary",{},`${t}（${L.length}）`),L.map(([a,d,l,s])=>h("div",{cls:"qa ref"},h("p",{},(s?s+" ":"")+a),h("p",{cls:"mute"},(LV[l]||"")+(d?"　":""),d&&(web?h("a",{href:"https://doi.org/"+d,target:"_blank",rel:"noopener noreferrer"},"doi:"+d):"doi:"+d))))))];},
@@ -369,7 +372,10 @@ function ivState(st){const v=IV;v.state=st;v.seal.classList.toggle("talk",st==="
   v.send.disabled=!(st==="ready"||st==="rec");v.prog.textContent=(v.final?"最後追問":`第 ${v.qi+1} / ${v.qs.length} 題`)+(v.fu?`，追問 ${v.fu}`:"");}
 async function ask(text,sp){const v=IV;v.last=text;v.sp=sp;
   const q=v.qs[v.qi];v.lang=lineLang(text.split("\n").pop());v.zh.hidden=true;v.lim=(q&&q.lim&&v.fu===0&&!v.final)?q.lim:0;v.spoke=false;v.out=false;v.zh.textContent=q&&q.zh?q.zh+(glossFor(q.zh).length?"\n用語："+glossFor(q.zh).map(g=>g[0]+" "+g[1]).join("；"):""):"";v.zhb.textContent="看中文意思";v.zhb.hidden=!(v.lang&&q&&q.zh&&v.fu===0&&!v.final);
-  v.ans.placeholder=v.lang?"按麥克風用英文回答，也可以直接打字":"按麥克風開始說，也可以直接打字";v.ans.value="";v.pauses=0;v.gap=-1;v.res.hidden=true;v.sec=0;v.cutDone=false;v.clock.textContent=v.lim?`限時 ${v.lim/60} 分鐘，按下就開始倒數`:"";v.clock.classList.remove("over");v.asideN=0;await interviewer(text,sp);if(IV===v&&v.jump){v.jump=false;if(v.state==="ready"&&N)rec();}}
+  v.ans.placeholder=v.lang?"按麥克風用英文回答，也可以直接打字":"按麥克風開始說，也可以直接打字";v.ans.value="";v.pauses=0;v.gap=-1;v.res.hidden=true;v.sec=0;v.cutDone=false;v.clock.textContent=v.lim?`限時 ${v.lim/60} 分鐘，按下就開始倒數${v.lim>180?"。不用講滿":""}`:"";v.clock.classList.remove("over");v.asideN=0;await interviewer(text,sp);if(IV===v&&v.jump){v.jump=false;if(v.state==="ready"&&N)rec();}else if(IV===v&&v.alive&&v.state==="ready"&&S.prepT&&!v.lim&&!v.fu&&!v.final)prepOn(v,+S.prepT);}
+// 準備時間：倒數時想重點，隨時可以開始；這段不算進「多久才開口」
+function prepOn(v,n){const end=Date.now()+n*1000,q=v.qi;clearInterval(v.tick);v.tick=setInterval(()=>{if(IV!==v||v.state!=="ready"||v.qi!==q)return clearInterval(v.tick);v.rd=Date.now();const l=Math.ceil((end-Date.now())/1000);
+    if(l<=0){clearInterval(v.tick);v.clock.textContent="準備時間到，請開始回答";return;}v.clock.textContent=`準備時間剩 ${l} 秒，想好了就可以開始`;},250);}
 async function interviewer(text,sp,voice){const v=IV;ivState("talk");v.seal.textContent=sp.seal;v.name.textContent=sp.name;if(v.seats)v.seats.forEach((e,i)=>e.classList.toggle("on",v.members[i]===sp));
   v.say.textContent=S.subtitle||!N?text:"（請仔細聽）";
   const M=v.minds[sp.name],P=M&&!v.std?pressure(M,sp,lvOf(v,sp)):{rate:1,pause:0};
@@ -381,7 +387,7 @@ function toggleMic(){const v=IV;if(v.state==="talk"){v.jump=!!N;stopSpeak();retu
   else if(v.state==="rec"){submit();}}
 function tickOn(v){clearInterval(v.tick);v.tick=setInterval(()=>{if(IV!==v)return clearInterval(v.tick);const s=v.sec+(v.t0?(Date.now()-v.t0)/1000:0),mm=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,"0")}`;
     if(v.lim){const left=Math.max(0,Math.ceil(v.lim-s));v.clock.textContent="剩下 "+mm(left);v.clock.classList.toggle("over",left<=10);if(left<=0){clearInterval(v.tick);v.out=true;toast("時間到");submit();}return;}
-    v.clock.textContent=mm(s)+(s>120?"，已超過兩分鐘":"");v.clock.classList.toggle("over",s>120);
+    v.clock.textContent=mm(s)+(s>120?"，已超過兩分鐘，請收尾":s>=100?"，快兩分鐘了，準備收尾":"");v.clock.classList.toggle("over",s>120);
     if(v.state==="rec"&&v.sp.cut&&!v.cutDone&&s>v.sp.cut-(v.cfg.level-2)*10)cutIn(v);},250);}
 function rec(){const v=IV;stopSpeak();if(v.t0)stopClock(v);v.spoke=true;if(v.gap<0&&!v.ans.value)v.gap=Math.round((Date.now()-(v.rd||Date.now()))/100)/10;v.base=v.ans.value?v.ans.value+(v.lang?" ":"，"):"";v.live="";v.t0=Date.now();v.lastW=v.t0;v.pauses=v.pauses||0;ivState("rec");
   onSpeech=m=>{if(IV!==v)return;
@@ -416,8 +422,8 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   if(!quit&&!v.std){(v.members||[sp0]).forEach(m=>{const M=v.minds[m.name];if(M)feel(M,m,markQ([v.turns[v.turns.length-1]],q,m).his,st,v.qi,m===sp0?1:.55);});
     if(st)v.turns[v.turns.length-1].st=st;wordsOf(a).forEach(w=>{if(!v.mem.some(m=>m.w===w))v.mem.push({w,qi:v.qi,by:v.members?sp0.name:""});});}
   if(v.final)return closing(v,v.en?"Okay, thank you.":"好，我知道了。",v.sp);
-  // 弱點還沒補上時多追一次，最多三次
-  const M0=v.minds[sp0.name],P0=M0&&!v.std?pressure(M0,sp0,lvOf(v,sp0)):{extra:0},left=quit?0:isAsk?Math.max(0,3-v.fu):(v.follow>0?clamp(v.follow+(grip&&v.holes.some(x=>x.n>=2)?1:0)+depthPlus(v.sp.ind)+P0.extra,1,3):0)-v.fu,nextQ=v.qs[v.qi+1];v.turn++;
+  // 弱點還沒補上時多追一次。每題最多追兩次，和 Brosy 等（2020）的做法一樣
+  const M0=v.minds[sp0.name],P0=M0&&!v.std?pressure(M0,sp0,lvOf(v,sp0)):{extra:0},left=quit?0:isAsk?Math.max(0,3-v.fu):(v.follow>0?clamp(v.follow+(grip&&v.holes.some(x=>x.n>=2)?1:0)+depthPlus(v.sp.ind)+P0.extra,1,2):0)-v.fu,nextQ=v.qs[v.qi+1];v.turn++;
   // 評選小組：多半由原本的委員追問，偶爾別的委員插話
   const others=v.members?v.members.filter(m=>m!==v.sp):[];const sp=others.length&&!quit&&!isAsk&&Math.random()<.3?pick(others):v.sp,mb=sp.mb||v.mb;let r=null;
   if(quit)r={follow:false,say:v.lang?pick(enSay(sp)[1]):pick(["好，謝謝你。","好，了解。"])};
@@ -536,15 +542,15 @@ function backupView(){const out=h("textarea",{id:"bk",readonly:"",rows:"5",value
    h("h2",{},"還原"),inp,h("p",{},""),btn("還原備份",()=>{let j=null;try{j=JSON.parse(inp.value.trim());}catch(e){}if(!j||j.app!=="school-interview"||!j.data||typeof j.data!=="object")return toast("這不是備份內容，或沒有複製完整");
      const arr=["log","mine","due","talks"];if(BK.some(k=>j.data[k]!==undefined&&j.data[k]!==null&&(typeof j.data[k]!=="object"||Array.isArray(j.data[k])!==arr.includes(k))))return toast("備份內容格式不對，沒有還原");
      if(!confirm("還原會蓋掉現在的練習紀錄和設定，確定嗎？"))return;for(const k of BK){const v=j.data[k];if(v!==undefined&&v!==null&&k!=="settings")store.set(k,v);}
-     if(j.data.settings){const n={};for(const k in DEF)if(typeof j.data.settings[k]===typeof DEF[k]||(k==="introT"&&["string","number"].includes(typeof j.data.settings[k])))n[k]=j.data.settings[k];S=Object.assign({},DEF,{v15:1},n);save();}toast("已還原");go("home");},"btn sub")];}
+     if(j.data.settings){const n={};for(const k in DEF)if(typeof j.data.settings[k]===typeof DEF[k]||((k==="introT"||k==="prepT")&&["string","number"].includes(typeof j.data.settings[k])))n[k]=j.data.settings[k];S=Object.assign({},DEF,{v15:1},n);save();}toast("已還原");go("home");},"btn sub")];}
 
 // ── 結果
 const busy=new Set();
-// 逐題評分。私人雲端每題評兩次，不一樣就評第三次取中間；自己的金鑰只評一次，免得花太多錢
-async function rateAll(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)return;const by={},out={};r.turns.forEach(t=>{(by[t.qi]=by[t.qi]||[]).push(t);});const want=S.provider==="mine"?2:1;
+// 逐題評分。每題評兩次（標準正著列、倒著列），不一樣就評第三次取中間。私人雲端另外把隨機程度設成 0；其他家的新模型多半不接受這個設定，所以不送
+async function rateAll(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)return;const by={},out={};r.turns.forEach(t=>{(by[t.qi]=by[t.qi]||[]).push(t);});const want=2;
   for(const k in by){const T=by[k],q=qOf(T[0])||{q:T[0].q,k:[]},said=T.map(t=>t.a).join("\n"),body=T.map(t=>`面試官：${t.ask}\n應徵者：${t.a}`).join("\n\n"),L=[];let bad=0;
-    while(L.length<want&&bad<2){const x=parseRate(await ai(rateSys({...q,q:T[0].q}),[{role:"user",content:"逐字稿：\n"+body}],2048),mask(said));if(x)L.push(x);else bad++;}
-    if(L.length===2&&L[0].m!==L[1].m){const x=parseRate(await ai(rateSys({...q,q:T[0].q}),[{role:"user",content:"逐字稿：\n"+body}],2048),mask(said));if(x)L.push(x);}
+    while(L.length<want&&bad<2){const x=parseRate(await ai(rateSys({...q,q:T[0].q},L.length),[{role:"user",content:"逐字稿：\n"+body}],2048,true),mask(said));if(x)L.push(x);else bad++;}
+    if(L.length===2&&L[0].m!==L[1].m){const x=parseRate(await ai(rateSys({...q,q:T[0].q},L.length),[{role:"user",content:"逐字稿：\n"+body}],2048,true),mask(said));if(x)L.push(x);}
     if(!L.length)return;const ms=L.map(x=>x.m),m=midRate(L);out[k]={...m,ms,...(Math.max(...ms)-Math.min(...ms)>1?{un:1}:{})};}
   const A=store.get("log",[]),z=A.find(y=>y.id===id);if(!z)return;const seen={};z.turns.forEach(t=>{if(!seen[t.qi]){seen[t.qi]=1;if(out[t.qi])t.rt=out[t.qi];}});store.set("log",A);}
 async function review(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r||busy.has(id))return;busy.add(id);if(view==="rep")render();

@@ -1,17 +1,18 @@
 # 參考文獻
 
-共 168 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
+共 184 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
 
 ## 先看這個：每筆讀到什麼程度
 
 | 標記 | 意思 | 筆數 |
 |---|---|---|
-| 全 | 讀過全文 | 3 |
-| 摘 | 讀過摘要、節錄或公開可見的部分 | 123 |
+| 全 | 讀過全文 | 4 |
+| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 5 |
+| 摘 | 讀過摘要、節錄或公開可見的部分 | 133 |
 | 書 | 書目已核對，內容依一般教科書知識 | 22 |
 | 典 | 經典著作，書目與內容依教科書知識，沒有逐一核對原書 | 15 |
-| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 30 |
-| ◆ | 我們認為屬於心理、管理、社會、政治學的頂尖期刊，不是官方名單 | 36 |
+| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 35 |
+| ◆ | 我們認為屬於心理、管理、社會、政治學的頂尖期刊，不是官方名單 | 37 |
 | 目 | 只核對書目，沒讀到摘要，沒有拿來支持任何功能 | 5 |
 
 研究描述的是整體傾向。把它們轉成面試官的性格、1 到 5 的參數、抽籤比例和用字判斷，是本 App 的設計，不是研究結論，也沒有經過效度驗證。各項限制寫在 [question-research.md](question-research.md)。
@@ -65,6 +66,25 @@
 - ◆Sadler, P., Ethier, N., Gunn, G. R., Duong, D., & Woody, E. (2009). Are we on the same wavelength? Interpersonal complementarity as shared cyclical patterns during interactions. *Journal of Personality and Social Psychology, 97*(6), 1005–1020. <https://doi.org/10.1037/a0016232>〔摘〕
 - Savitsky, K., & Gilovich, T. (2003). The illusion of transparency and the alleviation of speech anxiety. *Journal of Experimental Social Psychology, 39*(6), 618–625. <https://doi.org/10.1016/S0022-1031%2803%2900056-8>〔摘〕
 - ★Tett, R. P., & Burnett, D. D. (2003). A personality trait-based interactionist model of job performance. *Journal of Applied Psychology, 88*(3), 500–517. <https://doi.org/10.1037/0021-9010.88.3.500>〔摘〕
+
+## AI 評分、練習成效與回答時間（1.17）
+
+- Adesope, O. O., Trevisan, D. A., & Sundararajan, N. (2017). Rethinking the use of tests: A meta-analysis of practice testing. *Review of Educational Research, 87*(3), 659–701. <https://doi.org/10.3102/0034654316689306>〔摘〕
+- Basch, J. M., Brenner, F., Melchers, K. G., Krumm, S., Dräger, L., Herzer, H., & Schuwerk, E. (2021). A good thing takes time: The role of preparation time in asynchronous video interviews. *International Journal of Selection and Assessment, 29*(3–4), 378–392. <https://doi.org/10.1111/ijsa.12341>〔法〕
+- Brosy, J., Bangerter, A., & Ribeiro, S. (2020). Encouraging the production of narrative responses to past-behaviour interview questions: Effects of probing and information. *European Journal of Work and Organizational Psychology, 29*(3), 330–343. <https://doi.org/10.1080/1359432X.2019.1704265>〔法〕
+- ◆Campion, M. A., Palmer, D. K., & Campion, J. E. (1997). A review of structure in the selection interview. *Personnel Psychology, 50*(3), 655–702. <https://doi.org/10.1111/j.1744-6570.1997.tb00709.x>〔摘〕
+- Chernikova, O., Heitzmann, N., Stadler, M., Holzberger, D., Seidel, T., & Fischer, F. (2020). Simulation-based learning in higher education: A meta-analysis. *Review of Educational Research, 90*(4), 499–541. <https://doi.org/10.3102/0034654320933544>〔法〕
+- ★Hickman, L., Bosch, N., Ng, V., Saef, R., Tay, L., & Woo, S. E. (2022). Automated video interview personality assessments: Reliability, validity, and generalizability investigations. *Journal of Applied Psychology, 107*(8), 1323–1351. <https://doi.org/10.1037/apl0000695>〔摘〕
+- Langer, M., König, C. J., Gebhard, P., & André, E. (2016). Dear computer, teach me manners: Testing virtual employment interview training. *International Journal of Selection and Assessment, 24*(4), 312–323. <https://doi.org/10.1111/ijsa.12150>〔法〕
+- ★Maurer, T., Solamon, J., & Troxtel, D. (1998). Relationship of coaching with performance in situational employment interviews. *Journal of Applied Psychology, 83*(1), 128–136. <https://doi.org/10.1037/0021-9010.83.1.128>〔摘〕
+- ★Maurer, T. J., Solamon, J. M., Andrews, K. D., & Troxtel, D. D. (2001). Interviewee coaching, preparation strategies, and response strategies in relation to performance in situational employment interviews: An extension of Maurer, Solamon, and Troxtel (1998). *Journal of Applied Psychology, 86*(4), 709–717. <https://doi.org/10.1037/0021-9010.86.4.709>〔摘〕
+- ★McCarthy, J. M., Truxillo, D. M., Bauer, T. N., Erdogan, B., Shao, Y., Wang, M., Liff, J., & Gardner, C. (2021). Distressed and distracted by COVID-19 during high-stakes virtual interviews: The role of job interview anxiety on performance and reactions. *Journal of Applied Psychology, 106*(8), 1103–1117. <https://doi.org/10.1037/apl0000943>〔摘〕
+- Orji, K. (2025). *How asynchronous video interview design features influence interviewees' experience, behavior, and interview outcomes*〔博士論文，University of Neuchâtel〕. <https://doi.org/10.35662/unine-thesis-3214>〔法〕
+- Smith, M. J., Harrington, M., Ross, B., et al. (2025). A pragmatic randomized controlled trial of virtual reality job interview training in prison employment services. *Journal of Experimental Criminology*. <https://doi.org/10.1007/s11292-025-09684-7>〔摘〕
+- ★Stockdale, K., Hickman, L., & Liu, S. (2026). Scoring employment interviews with large language models: Evaluation design components, validity investigations, and best practice recommendations. *Journal of Applied Psychology*. Advance online publication. <https://doi.org/10.1037/apl0001396>〔摘〕
+- Wisniewski, B., Zierer, K., & Hattie, J. (2020). The power of feedback revisited: A meta-analysis of educational feedback research. *Frontiers in Psychology, 10*, 3087. <https://doi.org/10.3389/fpsyg.2019.03087>〔摘〕
+- 陳建丞（2007）。甄選面談中外表與性別偏誤之探討：結構式面談能消除它們嗎？*臺大管理論叢, 17*(2), 183–208。〔摘〕
+- 羅新興、林美琪、羅景文（2024）。視訊與現場面談情況下應徵者專業及外表吸引力對面試官評分的交互作用影響。*國防管理學報, 45*(1)。 <https://doi.org/10.29496/JNDM.202405_45%281%29.0004>〔全〕
 
 ## 虛擬面試官與遊戲角色
 
