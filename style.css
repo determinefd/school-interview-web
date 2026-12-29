@@ -79,5 +79,10 @@ summary{cursor:pointer}
 
 .ref p{overflow-wrap:anywhere}.ref a{color:var(--main)}
 .vid{margin:12px 0;text-align:center}.vid video{height:min(70vh,620px);aspect-ratio:9/16;max-width:100%;border-radius:12px;background:#0f1a1d}
+.lts{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;color:var(--mute)}
+.lts li{display:flex;align-items:center;gap:5px}.lts li.on{color:var(--main);font-weight:700}
+.gr{display:inline-block;min-width:1.9em;text-align:center;border-radius:6px;border:1px solid var(--main);color:var(--main)}.g3{background:var(--main);color:var(--on)}.g1{border-color:var(--seal);color:var(--seal)}
+.abil .bar{grid-template-columns:5em 1fr 3em}.abil .bar p{grid-column:1/-1;margin:-6px 0 4px;font-size:14px}.bar.un i b{opacity:.4}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .dlg{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}.dlg .card{width:100%;max-width:440px;margin:0}
 .dlg input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:48px}

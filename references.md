@@ -1,17 +1,17 @@
 # 參考文獻
 
-共 184 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
+共 190 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
 
 ## 先看這個：每筆讀到什麼程度
 
 | 標記 | 意思 | 筆數 |
 |---|---|---|
 | 全 | 讀過全文 | 4 |
-| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 5 |
-| 摘 | 讀過摘要、節錄或公開可見的部分 | 133 |
+| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 7 |
+| 摘 | 讀過摘要、節錄或公開可見的部分 | 137 |
 | 書 | 書目已核對，內容依一般教科書知識 | 22 |
 | 典 | 經典著作，書目與內容依教科書知識，沒有逐一核對原書 | 15 |
-| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 35 |
+| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 36 |
 | ◆ | 我們認為屬於心理、管理、社會、政治學的頂尖期刊，不是官方名單 | 37 |
 | 目 | 只核對書目，沒讀到摘要，沒有拿來支持任何功能 | 5 |
 
@@ -67,7 +67,7 @@
 - Savitsky, K., & Gilovich, T. (2003). The illusion of transparency and the alleviation of speech anxiety. *Journal of Experimental Social Psychology, 39*(6), 618–625. <https://doi.org/10.1016/S0022-1031%2803%2900056-8>〔摘〕
 - ★Tett, R. P., & Burnett, D. D. (2003). A personality trait-based interactionist model of job performance. *Journal of Applied Psychology, 88*(3), 500–517. <https://doi.org/10.1037/0021-9010.88.3.500>〔摘〕
 
-## AI 評分、練習成效與回答時間（1.17）
+## AI 評分、遊戲評分、練習成效與回答時間（1.17、1.18）
 
 - Adesope, O. O., Trevisan, D. A., & Sundararajan, N. (2017). Rethinking the use of tests: A meta-analysis of practice testing. *Review of Educational Research, 87*(3), 659–701. <https://doi.org/10.3102/0034654316689306>〔摘〕
 - Basch, J. M., Brenner, F., Melchers, K. G., Krumm, S., Dräger, L., Herzer, H., & Schuwerk, E. (2021). A good thing takes time: The role of preparation time in asynchronous video interviews. *International Journal of Selection and Assessment, 29*(3–4), 378–392. <https://doi.org/10.1111/ijsa.12341>〔法〕
@@ -79,6 +79,12 @@
 - ★Maurer, T., Solamon, J., & Troxtel, D. (1998). Relationship of coaching with performance in situational employment interviews. *Journal of Applied Psychology, 83*(1), 128–136. <https://doi.org/10.1037/0021-9010.83.1.128>〔摘〕
 - ★Maurer, T. J., Solamon, J. M., Andrews, K. D., & Troxtel, D. D. (2001). Interviewee coaching, preparation strategies, and response strategies in relation to performance in situational employment interviews: An extension of Maurer, Solamon, and Troxtel (1998). *Journal of Applied Psychology, 86*(4), 709–717. <https://doi.org/10.1037/0021-9010.86.4.709>〔摘〕
 - ★McCarthy, J. M., Truxillo, D. M., Bauer, T. N., Erdogan, B., Shao, Y., Wang, M., Liff, J., & Gardner, C. (2021). Distressed and distracted by COVID-19 during high-stakes virtual interviews: The role of job interview anxiety on performance and reactions. *Journal of Applied Psychology, 106*(8), 1103–1117. <https://doi.org/10.1037/apl0000943>〔摘〕
+- Bolsinova, M., Gergely, B., & Brinkhuis, M. J. S. (2025). Keeping Elo alive: Evaluating and improving measurement properties of learning systems based on Elo ratings. *British Journal of Mathematical and Statistical Psychology, 79*(1), 95–110. <https://doi.org/10.1111/bmsp.12395>〔摘〕
+- ★Landers, R. N., Armstrong, M. B., Collmus, A. B., Mujcic, S., & Blaik, J. (2022). Theory-driven game-based assessment of general cognitive ability: Design theory, measurement, prediction of performance, and test fairness. *Journal of Applied Psychology, 107*(10), 1655–1677. <https://doi.org/10.1037/apl0000954>〔摘〕
+- Pelánek, R. (2016). Applications of the Elo rating system in adaptive educational systems. *Computers & Education, 98*, 169–179. <https://doi.org/10.1016/j.compedu.2016.03.017>〔法〕
+- Rahimi, S., & Shute, V. J. (2024). Stealth assessment: A theoretically grounded and psychometrically sound method to assess, support, and investigate learning in technology-rich environments. *Educational Technology Research and Development, 72*(5), 2417–2441. <https://doi.org/10.1007/s11423-023-10232-1>〔法〕
+- Ramos-Villagrasa, P. J., Fernández-del-Río, E., & Castro, Á. (2022). Game-related assessments for personnel selection: A systematic review. *Frontiers in Psychology, 13*, 952002. <https://doi.org/10.3389/fpsyg.2022.952002>〔摘〕
+- Sailer, M., & Homner, L. (2020). The gamification of learning: A meta-analysis. *Educational Psychology Review, 32*(1), 77–112. <https://doi.org/10.1007/s10648-019-09498-w>〔摘〕
 - Orji, K. (2025). *How asynchronous video interview design features influence interviewees' experience, behavior, and interview outcomes*〔博士論文，University of Neuchâtel〕. <https://doi.org/10.35662/unine-thesis-3214>〔法〕
 - Smith, M. J., Harrington, M., Ross, B., et al. (2025). A pragmatic randomized controlled trial of virtual reality job interview training in prison employment services. *Journal of Experimental Criminology*. <https://doi.org/10.1007/s11292-025-09684-7>〔摘〕
 - ★Stockdale, K., Hickman, L., & Liu, S. (2026). Scoring employment interviews with large language models: Evaluation design components, validity investigations, and best practice recommendations. *Journal of Applied Psychology*. Advance online publication. <https://doi.org/10.1037/apl0001396>〔摘〕
