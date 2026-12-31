@@ -99,13 +99,14 @@ if(window.top!==window.self){
     return chat(p,model,"依使用者指示整理檔案。",[{role:"user",content:c}],4096);}
   // ── 朗讀：瀏覽器內建語音
   const synth=window.speechSynthesis;let turn=0,keep=null,warned=false;
-  const voices=en=>{const L=synth?synth.getVoices():[],f=r=>L.filter(v=>r.test(v.lang)),a=f(en?/^en[-_]US/i:/^(zh|cmn)[-_](TW|Hant)/i);return a.length?a:f(en?/^en/i:/^(zh|cmn)(?!.*HK)/i);};   // 沒有台灣中文就用其他中文，不用粵語
+  const voices=en=>{const L=synth?synth.getVoices():[],f=r=>L.filter(v=>r.test(v.lang)),a=f(en?/^en[-_]US/i:/^(zh|cmn)[-_](TW|Hant)/i);return a.length||!en?a:f(/^en/i);};   // 中文只用台灣的聲音，沒有就不念，不會換成其他地區的口音
   if(synth)synth.getVoices();
   // iPhone 要在第一次點按時先啟用朗讀，之後才能自動念題目
   if(synth)document.addEventListener("click",()=>{if(!synth.speaking&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(" ");u.volume=0;synth.speak(u);}},{once:true,capture:true});
   // 有些瀏覽器在 cancel 之後馬上 speak 會沒聲音，所以隔一下再念；沒開始念就換預設聲音重試一次
   function speak(id,text,pitch,rate,who,en){const my=++turn,done=()=>{if(my===turn)send({type:"ttsDone",id});};en=en===true;
     if(!synth||!window.SpeechSynthesisUtterance){if(!warned){warned=true;say("這個瀏覽器不能朗讀，請用 Chrome 或 Safari 打開，或看文字作答");}return setTimeout(done,0);}
+    if(!en&&!voices(false).length){send({type:"ttsMissing"});return setTimeout(done,300);}
     const busy=synth.speaking||synth.pending;synth.cancel();const parts=text.match(en?/[^.!?\n]+[.!?\n”]*/g:/[^。！？\n]+[。！？\n]*/g)||[text];let i=0;   // 分句念，避免部分瀏覽器念長句會中斷
     const say1=(part,again)=>{if(my!==turn)return;const vs=voices(en),u=keep=new SpeechSynthesisUtterance(part);u.lang=en?"en-US":"zh-TW";if(vs.length&&!again){u.voice=vs[Math.abs(who)%vs.length];u.lang=u.voice.lang.replace("_","-");}
       u.pitch=again?1:Math.max(.5,Math.min(2,pitch));u.rate=again?1:Math.max(.6,Math.min(1.8,rate));let over=false,t;
@@ -173,7 +174,7 @@ if(window.top!==window.self){
     listModels:(id,p)=>reply(id,async()=>JSON.stringify(await models(p))),
     openJob:id=>reply(id,()=>{throw new Fail("網頁版不能自動讀網址，請把公告內容貼到下面的「職缺說明」");}),
     pickResume:id=>reply(id,pick),readResume:(id,p,m,t)=>reply(id,()=>readFile(p,m,t)),
-    speak,speakCloud,voiceCount:()=>Math.max(1,voices(false).length),speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;stopNode();if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
+    speak,speakCloud,voiceCount:()=>Math.max(1,voices(false).length),twVoice:()=>voices(false).length>0,speakEn:(id,t,p,r,w)=>speak(id,t,p,r,w,true),listenEn:()=>listen(true),stopSpeak(){turn++;stopNode();if(synth)synth.cancel();},listen:()=>listen(false),stopListen,
     share(t){if(navigator.share)return navigator.share({text:t}).catch(()=>{});if(!navigator.clipboard)return say("這個瀏覽器不能複製");navigator.clipboard.writeText(t).then(()=>say("已複製逐字稿"),()=>say("沒有複製成功"));},
-    version:()=>"1.21 網頁版"};
+    version:()=>"1.23 網頁版"};
 })();

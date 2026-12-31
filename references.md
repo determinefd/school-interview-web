@@ -1,18 +1,18 @@
 # 參考文獻
 
-共 196 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
+共 202 筆，依 APA 第 7 版格式整理。有 DOI 的書目已用 Crossref、期刊網站或原文核對。
 
 ## 先看這個：每筆讀到什麼程度
 
 | 標記 | 意思 | 筆數 |
 |---|---|---|
 | 全 | 讀過全文 | 4 |
-| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 10 |
-| 摘 | 讀過摘要、節錄或公開可見的部分 | 140 |
+| 法 | 讀過方法、結果、限制和結論，沒有逐字讀完整篇 | 13 |
+| 摘 | 讀過摘要、節錄或公開可見的部分 | 142 |
 | 書 | 書目已核對，內容依一般教科書知識 | 22 |
-| 典 | 經典著作，書目與內容依教科書知識，沒有逐一核對原書 | 15 |
-| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 38 |
-| ◆ | 我們認為屬於心理、管理、社會、政治學的頂尖期刊，不是官方名單 | 37 |
+| 典 | 經典著作，書目與內容依教科書知識，沒有逐一核對原書 | 16 |
+| ★ | 期刊在 Financial Times 研究排名採用的 50 種期刊內 | 39 |
+| ◆ | 我們認為屬於心理、管理、社會、政治學的頂尖期刊，不是官方名單 | 38 |
 | 目 | 只核對書目，沒讀到摘要，沒有拿來支持任何功能 | 5 |
 
 研究描述的是整體傾向。把它們轉成面試官的性格、1 到 5 的參數、抽籤比例和用字判斷，是本 App 的設計，不是研究結論，也沒有經過效度驗證。各項限制寫在 [question-research.md](question-research.md)。
@@ -24,8 +24,8 @@
 - Germanier, E., He, M., Rufai, A. M., Garner, P. N., Bangerter, A., Renier, L. A., Schmid Mast, M., & Orji, K. (2025). Identifying storytelling in job interviews using deep learning. *Computers in Human Behavior Reports, 19*, 100688. <https://doi.org/10.1016/j.chbr.2025.100688>〔摘〕
 - Hartwell, C. J., Johnson, C. D., & Posthuma, R. A. (2019). Are we asking the right questions? Predictive validity comparison of four structured interview question types. *Journal of Business Research, 100*, 122–129. <https://doi.org/10.1016/j.jbusres.2019.03.026>〔摘〕
 - ◆Highhouse, S., & Brooks, M. E. (2023). Improving workplace judgments by reducing noise: Lessons learned from a century of selection research. *Annual Review of Organizational Psychology and Organizational Behavior, 10*, 519–533. <https://doi.org/10.1146/annurev-orgpsych-120920-050708>〔摘〕
-- ◆Levashina, J., Hartwell, C. J., Morgeson, F. P., & Campion, M. A. (2014). The structured employment interview: Narrative and quantitative review of the research literature. *Personnel Psychology, 67*(1), 241–293. <https://doi.org/10.1111/peps.12052>〔摘〕
-- ★Sackett, P. R., Zhang, C., Berry, C. M., & Lievens, F. (2022). Revisiting meta-analytic estimates of validity in personnel selection: Addressing systematic overcorrection for restriction of range. *Journal of Applied Psychology, 107*(11), 2040–2068. <https://doi.org/10.1037/apl0000994>〔摘〕
+- ◆Levashina, J., Hartwell, C. J., Morgeson, F. P., & Campion, M. A. (2014). The structured employment interview: Narrative and quantitative review of the research literature. *Personnel Psychology, 67*(1), 241–293. <https://doi.org/10.1111/peps.12052>〔法〕
+- ★Sackett, P. R., Zhang, C., Berry, C. M., & Lievens, F. (2022). Revisiting meta-analytic estimates of validity in personnel selection: Addressing systematic overcorrection for restriction of range. *Journal of Applied Psychology, 107*(11), 2040–2068. <https://doi.org/10.1037/apl0000994>〔法〕
 - ◆Sackett, P. R., Lievens, F., & Landers, R. N. (2026). Hiring people in organizations: The state and future of the science. *Annual Review of Organizational Psychology and Organizational Behavior, 13*, 49–75. <https://doi.org/10.1146/annurev-orgpsych-020924-072127>〔摘〕
 - Unsal, P., & Caliskur, A. (2004). The effect of selectors' neuroticism on job application outcomes. *Personality and Individual Differences, 37*(6), 1313–1318. <https://doi.org/10.1016/j.paid.2004.01.001>〔摘〕
 
@@ -74,7 +74,7 @@
 - Brosy, J., Bangerter, A., & Ribeiro, S. (2020). Encouraging the production of narrative responses to past-behaviour interview questions: Effects of probing and information. *European Journal of Work and Organizational Psychology, 29*(3), 330–343. <https://doi.org/10.1080/1359432X.2019.1704265>〔法〕
 - ◆Campion, M. A., Palmer, D. K., & Campion, J. E. (1997). A review of structure in the selection interview. *Personnel Psychology, 50*(3), 655–702. <https://doi.org/10.1111/j.1744-6570.1997.tb00709.x>〔摘〕
 - Chernikova, O., Heitzmann, N., Stadler, M., Holzberger, D., Seidel, T., & Fischer, F. (2020). Simulation-based learning in higher education: A meta-analysis. *Review of Educational Research, 90*(4), 499–541. <https://doi.org/10.3102/0034654320933544>〔法〕
-- ★Hickman, L., Bosch, N., Ng, V., Saef, R., Tay, L., & Woo, S. E. (2022). Automated video interview personality assessments: Reliability, validity, and generalizability investigations. *Journal of Applied Psychology, 107*(8), 1323–1351. <https://doi.org/10.1037/apl0000695>〔摘〕
+- ★Hickman, L., Bosch, N., Ng, V., Saef, R., Tay, L., & Woo, S. E. (2022). Automated video interview personality assessments: Reliability, validity, and generalizability investigations. *Journal of Applied Psychology, 107*(8), 1323–1351. <https://doi.org/10.1037/apl0000695>〔法〕
 - Langer, M., König, C. J., Gebhard, P., & André, E. (2016). Dear computer, teach me manners: Testing virtual employment interview training. *International Journal of Selection and Assessment, 24*(4), 312–323. <https://doi.org/10.1111/ijsa.12150>〔法〕
 - ★Maurer, T., Solamon, J., & Troxtel, D. (1998). Relationship of coaching with performance in situational employment interviews. *Journal of Applied Psychology, 83*(1), 128–136. <https://doi.org/10.1037/0021-9010.83.1.128>〔摘〕
 - ★Maurer, T. J., Solamon, J. M., Andrews, K. D., & Troxtel, D. D. (2001). Interviewee coaching, preparation strategies, and response strategies in relation to performance in situational employment interviews: An extension of Maurer, Solamon, and Troxtel (1998). *Journal of Applied Psychology, 86*(4), 709–717. <https://doi.org/10.1037/0021-9010.86.4.709>〔摘〕
@@ -247,6 +247,15 @@
 - ★Rizzo, J. R., House, R. J., & Lirtzman, S. I. (1970). Role conflict and ambiguity in complex organizations. *Administrative Science Quarterly, 15*(2), 150–163. <https://doi.org/10.2307/2391486>〔書〕
 - Spence, M. (1973). Job market signaling. *The Quarterly Journal of Economics, 87*(3), 355–374. <https://doi.org/10.2307/1882010>〔書〕
 - Thomas, K. W., & Kilmann, R. H. (1974). *Thomas-Kilmann conflict mode instrument*. Xicom.〔典〕
+
+## 評分機制重新設計（1.22）
+
+- Huffcutt, A. I., Culbertson, S. S., & Weyhrauch, W. S. (2013). Employment interview reliability: New meta-analytic estimates by structure and format. *International Journal of Selection and Assessment, 21*(3), 264–276. <https://doi.org/10.1111/ijsa.12036>〔摘〕
+- Koo, T. K., & Li, M. Y. (2016). A guideline of selecting and reporting intraclass correlation coefficients for reliability research. *Journal of Chiropractic Medicine, 15*(2), 155–163. <https://doi.org/10.1016/j.jcm.2016.02.012>〔摘〕
+- ◆Shrout, P. E., & Fleiss, J. L. (1979). Intraclass correlations: Uses in assessing rater reliability. *Psychological Bulletin, 86*(2), 420–428. <https://doi.org/10.1037/0033-2909.86.2.420>〔摘〕
+- ★Smith, P. C., & Kendall, L. M. (1963). Retranslation of expectations: An approach to the construction of unambiguous anchors for rating scales. *Journal of Applied Psychology, 47*(2), 149–155. <https://doi.org/10.1037/h0047060>〔典〕
+- Williamson, D. M., Xi, X., & Breyer, F. J. (2012). A framework for evaluation and use of automated scoring. *Educational Measurement: Issues and Practice, 31*(1), 2–13. <https://doi.org/10.1111/j.1745-3992.2011.00223.x>〔摘〕
+- Wingate, T. G., Bourdage, J. S., & Steel, P. (2025). Evaluating interview criterion-related validity for distinct constructs: A meta-analysis. *International Journal of Selection and Assessment, 33*(1), e12494. <https://doi.org/10.1111/ijsa.12494>〔摘〕
 
 ## 題目要多、要有難題（1.19）
 

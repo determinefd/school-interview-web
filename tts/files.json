@@ -1,0 +1,38 @@
+{
+ "yomi": {
+  "name": "bin/yomi-db15d66508.gguf",
+  "size": 1454560
+ },
+ "voices": [
+  {
+   "voice": "luroufan_girl",
+   "who": 0,
+   "file": {
+    "name": "bin/luroufan_girl-a540f880c9.gguf",
+    "size": 1708160
+   }
+  },
+  {
+   "voice": "luroufan",
+   "who": 0,
+   "file": {
+    "name": "bin/luroufan-623878793b.gguf",
+    "size": 1708160
+   }
+  }
+ ],
+ "simd": {
+  "wasm": {
+   "name": "bin/simd-7d3244d331.wasm",
+   "size": 332085
+  },
+  "glue": "bin/simd-eee39c66a0.js"
+ },
+ "relaxed": {
+  "wasm": {
+   "name": "bin/relaxed-0bdcdbc054.wasm",
+   "size": 335059
+  },
+  "glue": "bin/relaxed-eee39c66a0.js"
+ }
+}
