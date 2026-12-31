@@ -381,7 +381,7 @@ function beginInterview(single,std,rev,again){
   const ind=panel||std?null:makeInd(pid,ld),cu=!std&&cult(S.cult)?S.cult:panel||R(S.cult)?randCult(S.school):"";
   // 隨機抽到的只挑一項出專屬題，免得整場都在問領導風格；自己指定的一定會出
   const one=pick(["lead","pd","trait","bias","cult"]),use=(k,mine,v)=>mine||one===k?v:"";
-  const members=panel?makeMembers({school:S.school,role:S.role,size:S.psize,lead:ld,pd,trait:tr}):null;
+  const members=panel?makeMembers({school:S.school,role:S.role,unit:S.unit,size:S.psize,lead:ld,pd,trait:tr}):null;
   // 這場由幾位委員主問，每位連問 2 到 4 題
   let nMem=members?members.length:0,sizes=turnSizes(single?single.length:S.count,nMem);const askers=members?pickAskers(members,sizes.length):null;
   // 履歷、職稱、論文這些個人資料一律優先

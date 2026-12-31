@@ -197,9 +197,12 @@ function maxims(q,k,a){const t=(a||"").replace(/\s/g,""),want=grams((q||"")+(k||
   return {full:t.length>=45&&t.length<=420,proof:PROOF.test(t),on:want.size<4||hit>0,clear:t.length>0&&t.length<60||/(首先|第一|先.{1,20}(再|然後|接著)|最後|結論|所以|因為|總共|分成)/.test(t)};}
 const MAXIMS=[["on","切題","回答裡有提到題目問的事。"],["full","份量剛好","大約 45 到 420 字。"],["proof","有證據","有數字、文件或成果。說自己很認真，誰都會說。"],["clear","有條理","有先後或結論。"]];
 const ATYPES={story:["完整故事","有情況、有行動、有結果。"],part:["故事缺一塊","有真的事件，但少了情況、行動或結果。"],usual:["類似故事","說的是平常怎麼做，不是某一次。"],self:["自我描述","說自己是怎樣的人，沒有事件證明。"],view:["觀點或做法","說想法或打算怎麼做。情境題可以這樣答，經驗題不行。"]};
-function makeMembers({school,role,size,lead:ld,pd,trait:tr}){
-  const n=size||3+Math.floor(Math.random()*3),seats=SEATS[isK12(school)?"k":"u"];
-  const keys=shuffle(seats).slice(0,n).sort((x,y)=>seats.indexOf(x)-seats.indexOf(y));
+// 要用人的單位一定有主管到場。主計、會計不一定會來，五場約一場；應徵的就是主計或會計單位時才一定在
+const ACC_RATE=.2;
+function makeMembers({school,role,size,unit,lead:ld,pd,trait:tr}){
+  const n=size||3+Math.floor(Math.random()*3),all0=SEATS[isK12(school)?"k":"u"],isAcc=/主計|會計|出納/.test(unit||""),host=isAcc&&all0.includes("acc")?"acc":isK12(school)?pick(["teach","stuhead","general","couns"].filter(k=>all0.includes(k))):role==="project"?"pi":pick(["unit","unit","chair"]);
+  const kk=[host,...shuffle(all0.filter(k=>k!==host&&k!=="acc"))].slice(0,n);if(!isAcc&&Math.random()<ACC_RATE)kk[n-1]="acc";
+  const seats=all0,keys=kk.sort((x,y)=>seats.indexOf(x)-seats.indexOf(y));
   const all=PERSONAS.filter(p=>!p.panel).map(p=>p.id);
   let styles=shuffle(all).slice(0,n);
   if(!styles.some(x=>HARD.includes(x))) styles[Math.floor(Math.random()*n)]=pick(HARD);
