@@ -10,9 +10,9 @@ let S=Object.assign({},DEF,store.get("settings",{}));
 if(!S.v15){S.v15=1;if(S.persona!=="panel")S.persona="rand";store.set("settings",S);}
 const save=()=>store.set("settings",S);
 const RAWQ=BANK.concat(BANK2_Q,buildTopicQs(),BANK3_Q),OLDZH=new Set(RAWQ.filter(x=>REVIEW.drop(x)||REVIEW.NEW[x.id]||x.fm==="doubt"||x.fm==="num").map(x=>x.q));   // 刪改過的中文題，對應的英文題也不用
-const BIG=RAWQ.filter(x=>!REVIEW.drop(x)).map(REVIEW.fix).concat(ENG_Q,buildEnglishQs(buildTopicQs()).filter(x=>!OLDZH.has(x.zh)&&x.en!=="life"),FIELD.Q);
+const BIG=RAWQ.filter(x=>!REVIEW.drop(x)).map(REVIEW.fix).map(LEVEL.tag).concat(LEVEL.Q,ENG_Q,buildEnglishQs(buildTopicQs()).filter(x=>!OLDZH.has(x.zh)&&x.en!=="life"),FIELD.Q);
 const allQ=()=>BIG.concat(extraQs(S),store.get("mine",[]));
-const playQ=()=>allQ().filter(x=>!x.lang&&(S.field==="school"?!x.field:x.field===S.field||x.field==="*"||x.id[0]==="m"));   // 英文題只由「英文」選項放進場次
+const playQ=()=>allQ().filter(x=>!x.lang&&(S.field==="school"?!x.field&&LEVEL.ok(x,S.school):x.field===S.field||x.field==="*"||x.id[0]==="m"));   // 英文題只由「英文」選項放進場次
 const QMAP=new Map(RAWQ.concat(BIG,FIXED,IMP.Q).map(x=>[x.id,x]));
 const qOf=t=>QMAP.get(t.qid)||allQ().find(x=>x.id===t.qid||x.q===t.q)||null;
 if(!S.v110){S.v110=1;if(S.eng==="")S.eng="rand";store.set("settings",S);}   // 1.10 起英文預設隨機，之後照使用者選的
@@ -150,7 +150,7 @@ function render(){
 const chips=(opts,val,fn,multi)=>h("div",{cls:"chips"},opts.map(([v,t])=>btn(t,()=>fn(v),"chip",{"aria-pressed":String(multi?val.includes(v):val===v)})));
 const setv=(k,v)=>{S[k]=v;save();const y=scrollY;render();scrollTo(0,y);};
 const field=(label,k,ph,rows)=>[h("label",{cls:"f",for:"f-"+k},label),h("textarea",{id:"f-"+k,placeholder:ph,maxlength:"6000",value:S[k],on:{input:e=>{S[k]=e.target.value;save();}}})];
-const line=(label,k,ph,max=40)=>[h("label",{cls:"f",for:"f-"+k},label),h("input",{id:"f-"+k,type:"text",placeholder:ph,maxlength:String(max),value:S[k],on:{input:e=>{S[k]=e.target.value;save();}}})];
+const line=(label,k,ph,max=40)=>[h("label",{cls:"f",for:"f-"+k},label),h("input",{id:"f-"+k,type:"text",placeholder:ph,maxlength:String(max),value:S[k],on:{input:e=>{S[k]=e.target.value;save();},change:()=>{const g=k==="target"&&S.field==="school"?LEVEL.guess(S.target):"";if(g&&g!==S.school){setv("school",g);toast("已改用"+g+"的題目");}}}})];
 const card=x=>x&&h("div",{cls:"notice"},h("p",{},x.desc),h("p",{},"應對："+x.tip),x.src&&h("p",{cls:"mute"},"出處："+x.src));
 let SND=0;   // SND：1 剛試聽完、2 沒有聲音
 const SNDHELP=["把媒體音量調大。邊放聲音邊按音量鍵，鈴聲音量不算。","關掉靜音模式，拔掉或關掉藍牙耳機再試。","Android：系統設定搜尋「文字轉語音」，選 Google 語音服務，安裝中文（台灣）。","iPhone：設定、輔助使用、朗讀內容、聲音，下載中文（台灣）。","不要在 LINE、Facebook 裡面開網頁，請改用 Chrome 或 Safari 打開。"];
@@ -170,7 +170,7 @@ const VIEWS={
   (r=>r&&r.turns&&r.turns.length&&h("div",{cls:"card"},h("b",{},"上次口試沒有做完"),h("p",{},`已回答 ${r.turns.length} 次，內容還在。`),btn("看結果",()=>{const L=store.get("log",[]);L.unshift(r);store.set("log",L.slice(0,40));store.set("draft",null);go("rep",r.id);},"btn sub"),btn("不用了",()=>{store.set("draft",null);redraw();},"link")))(store.get("draft",null)),
   h("div",{cls:"notice"},h("b",{},"正式視訊面試，會有三到五位主管"),h("p",{},"每位主管的職稱和溝通風格不同，評估標準都一樣。聽不清楚可以請他再說一次，也可以反問。")),
   h("h2",{},"題數"),chips([[5,"5 題，短"],[9,"9 題，一般"],[12,"12 題，完整"]],S.count,v=>setv("count",v)),h("p",{cls:"mute"},`約 ${FLOW.mins(S.count)} 分鐘。主管會依回答追問，每題最多兩次。可以隨時結束，已經回答的仍會整理成報告。`),
-  h("h2",{},"應徵職類"),chips(FIELD.names,S.field,v=>{S.title="";setv("field",v);}),S.field==="school"?chips([["admin","行政助理"],["project","專案助理"]],S.role,v=>setv("role",v)):chips(FIELD.F[S.field].jobs.map(x=>[x,x]),S.title,v=>setv("title",S.title===v?"":v)),h("p",{cls:"mute"},"每個職類的題目、能力和占比都不同。"),
+  h("h2",{},"應徵職類"),chips(FIELD.names,S.field,v=>{S.title="";setv("field",v);}),S.field==="school"&&[h("h2",{},"學校類型"),chips(LEVEL.NAMES.map(x=>[x,x]),S.school,v=>setv("school",v)),h("p",{cls:"mute"},"大學問系所、選課、計畫和助理聘用；高中職問課務、段考、學習歷程和家長；國中、國小各有自己的題目。"),h("h2",{},"應徵職務")],S.field==="school"?chips([["admin","行政助理"],["project","專案助理"]],S.role,v=>setv("role",v)):chips(FIELD.F[S.field].jobs.map(x=>[x,x]),S.title,v=>setv("title",S.title===v?"":v)),h("p",{cls:"mute"},"每個職類的題目、能力和占比都不同。"),
   h("h2",{},"面試方式"),chips([["formal","正式面試"],["practice","練習回饋"]],S.mode,v=>setv("mode",v)),h("p",{cls:"mute"},S.mode==="practice"?"每個階段結束後，先給具體評論再繼續。評估標準和正式面試相同。":"過程中不評論也不顯示分數，結束後才看報告。"),
   h("h2",{},"英文"),chips([["rand","隨機"],["","不考"],["few","偶爾問 1 題"],["mix","突然問 1 到 2 題"],["half","一半英文"],["all","全英文"]],S.eng,v=>setv("eng",v)),
   S.eng&&h("p",{cls:"mute"},(S.eng==="rand"?"多半不考，有時突然問一兩題，偶爾整場都是英文。":S.eng==="few"?"大約三場會有一場，突然問一題英文。":S.eng==="mix"||S.eng==="half"?"中文面試到一半，會突然請你用英文回答。":"面試官全程說英文，看不懂可以按「看中文意思」。")+"用簡單的短句就好。"+(aiReady()?"":"沒有接 AI 時，只檢查長度、例子和連接詞，不會改文法。")),
@@ -200,7 +200,7 @@ const VIEWS={
   line("職缺名稱","title","例：營養午餐助理"),
   h("label",{cls:"f",for:"f-date"},"面試日期（可以不填）"),h("input",{id:"f-date",type:"date",value:S.date,on:{change:e=>{S.date=e.target.value;save();}}}),
   field("職缺說明","job","也可以直接把工作內容貼在這裡"),
-  h("h2",{},"學校類型"),chips(["大學","高中職","國中","國小"].map(x=>[x,x]),S.school,v=>setv("school",v)),
+  S.field==="school"&&h("p",{cls:"mute"},"目前選的是"+S.school+"。填校名會自動判斷，也可以在首頁改。"),
   h("h2",{},"你的工作年資"),chips([["none","沒有工作經驗"],["lt1","不到 1 年"],["y3","1 到 3 年"],["y5","3 年以上"]],S.years,v=>setv("years",S.years===v?"":v)),
   h("h2",{},"自我介紹限時"),chips([["rand","隨機 1、3、5 分鐘"],[60,"1 分鐘"],[180,"3 分鐘"],[300,"5 分鐘"],["","不限時"]],S.introT,v=>setv("introT",v)),h("p",{cls:"mute"},"按下「開始回答」就倒數，時間到自動停止。只有自我介紹會限時。五分鐘不用講滿，重點說完就可以停。"),
   h("h2",{},"回答前先準備"),chips([["","不要，直接回答"],[60,"每題給 60 秒"]],S.prepT,v=>setv("prepT",v)),h("p",{cls:"mute"},"剛開始練時可以先想再說，想好了隨時能開始。真的口試多半不會給你時間，熟了就關掉。"),
@@ -221,7 +221,7 @@ const VIEWS={
   h("p",{cls:"mute"},"這兩段存在這個瀏覽器裡，使用 AI 時會傳給你選的 AI 服務。請不要寫身分證字號、電話或地址。"),
   btn("開始口試",begin)];},
  bank(){const f=arg||{};const mark=store.get("mark",{});
-  const list=allQ().filter(x=>((g=>g==="all"||(g==="school"?!x.field:x.field===g||x.field==="*"))(f.g||S.field))&&(!f.c||x.c===f.c)&&(!f.s||(x.q+(x.zh||"")+(x.k||[]).join("")).toLowerCase().includes(f.s.toLowerCase()))&&(!f.m||mark[x.id]===f.m)&&(!f.t||(f.t==="real"?x.src==="real":f.t==="core"?!x.fm:x.fm===f.t)));
+  const list=allQ().filter(x=>((g=>g==="all"||(g==="school"?!x.field:x.field===g||x.field==="*"))(f.g||S.field))&&(!f.l||LEVEL.ok(x,f.l)&&(!x.lv||(x.lv==="u")===(f.l==="大學")))&&(!f.c||x.c===f.c)&&(!f.s||(x.q+(x.zh||"")+(x.k||[]).join("")).toLowerCase().includes(f.s.toLowerCase()))&&(!f.m||mark[x.id]===f.m)&&(!f.t||(f.t==="real"?x.src==="real":f.t==="core"?!x.fm:x.fm===f.t)));
   const lim=f.n||40;
   const box=h("div",{},list.slice(0,lim).map(x=>h("button",{type:"button",cls:"item",on:{click:()=>go("q",x.id)}},x.q,h("span",{cls:"mute"},(x.zh?x.zh+" · ":"")+catOf(x)+(mark[x.id]==="ok"?" · 已熟":mark[x.id]==="weak"?" · 待加強":"")))));
   if(list.length>lim)box.append(btn(`再顯示 40 題，還有 ${list.length-lim} 題`,()=>{const y=scrollY;arg={...f,n:lim+40};render();scrollTo(0,y);},"btn sub"));
@@ -229,6 +229,7 @@ const VIEWS={
   const inp=h("input",{type:"text",placeholder:"搜尋題目或要點","aria-label":"搜尋題目",value:f.s||"",on:{change:e=>go("bank",{...f,s:e.target.value.trim()})}});
   return [h("div",{cls:"top"},h("h1",{},"題庫"),btn("新增題目",()=>go("add"),"link")),h("p",{cls:"mute"},`共 ${allQ().length} 題，目前顯示 ${list.length} 題`),inp,
    h("label",{cls:"f",for:"fg"},"職類"),h("select",{id:"fg",on:{change:e=>go("bank",{...f,n:0,c:"",g:e.target.value})}},FIELD.names.concat([["all","全部職類"]]).map(([v,t])=>{const o=h("option",{value:v},t);if((f.g||S.field)===v)o.selected=true;return o;})),
+   (f.g||S.field)==="school"&&[h("label",{cls:"f",for:"fl"},"學校類型"),h("select",{id:"fl",on:{change:e=>go("bank",{...f,n:0,l:e.target.value})}},[["","全部"]].concat(LEVEL.NAMES.map(x=>[x,x])).map(([v,t])=>{const o=h("option",{value:v},t);if((f.l||"")===v)o.selected=true;return o;}))],
    h("label",{cls:"f",for:"cat"},"類別"),h("select",{id:"cat",on:{change:e=>go("bank",{...f,c:e.target.value})}},h("option",{value:""},"全部類別"),Object.entries(CATS).map(([v,t])=>{const o=h("option",{value:v},t);if(f.c===v)o.selected=true;return o;})),
    h("label",{cls:"f",for:"fm"},"問法"),h("select",{id:"fm",on:{change:e=>go("bank",{...f,n:0,t:e.target.value})}},[["","全部問法"],["real","網友實戰題"],["core","一般提問"]].concat(Object.entries(FORMS).map(([v,x])=>[v,x.n])).map(([v,t])=>{const o=h("option",{value:v},t);if((f.t||"")===v)o.selected=true;return o;})),
    h("p",{},""),chips([["","全部"],["weak","待加強"],["ok","已熟"]],f.m||"",v=>go("bank",{...f,m:v})),box];},
@@ -240,7 +241,7 @@ const VIEWS={
    (x.f||[]).length?[h("h2",{},"可能的追問"),h("ul",{},x.f.map(t=>h("li",{},t)))]:null,
    x.sm&&[h("h2",{},"可以這樣說"),h("div",{cls:"card"},h("p",{},x.sm),h("p",{cls:"mute"},"方括號換成你自己的真實內容，不要整段背。"),btn("聽這一段",()=>speak(x.sm,persona("warm")),"btn sub"))],
    x.n&&h("div",{cls:"notice"},x.n),
-   !x.lang&&h("details",{cls:"box"},h("summary",{},"題目資料"),[["適用產業",x.field?x.field==="*"?"各職類共用":FIELD.name(x.field):"學校行政與教育"],["適用職務",x.field&&FIELD.F[x.field]?FIELD.F[x.field].jobs.join("、"):x.r==="admin"?"行政助理":x.r==="project"?"專案助理":"行政助理、專案助理"],["對應能力",SC.compsOf(x,SC.jobModel({field:x.field&&x.field!=="*"?x.field:"school",role:x.r==="project"?"project":"admin"})).map(c=>SC.COMP[c].n).join("、")||"不評能力，只了解動機或背景"],["設計目的",x.aim||aimOf(x)],["要蒐集的證據",(x.k||[]).join("、")],["依據",x.src2?FIELD.SRC[x.src2]:x.src==="real"?"台灣求職者公開分享的面試題，文字重寫":"依學校工作內容拆解設計"],["最後審查",x.rev||REVIEW.DAY]].map(([a,b])=>b&&h("p",{},h("b",{},a+"："),b)),SC.compsOf(x,SC.jobModel({field:x.field&&x.field!=="*"?x.field:"school",role:"admin"})).map(c=>h("details",{},h("summary",{},SC.COMP[c].n+"的評分標準"),SC.COMP[c].b.map((t,i)=>h("p",{cls:"mute"},`${i+1} 分：${t}。`))))),
+   !x.lang&&h("details",{cls:"box"},h("summary",{},"題目資料"),[["適用產業",x.field?x.field==="*"?"各職類共用":FIELD.name(x.field):"學校行政與教育"],["適用職務",x.field&&FIELD.F[x.field]?FIELD.F[x.field].jobs.join("、"):x.r==="admin"?"行政助理":x.r==="project"?"專案助理":"行政助理、專案助理"],["對應能力",SC.compsOf(x,SC.jobModel({field:x.field&&x.field!=="*"?x.field:"school",role:x.r==="project"?"project":"admin"})).map(c=>SC.COMP[c].n).join("、")||"不評能力，只了解動機或背景"],["設計目的",x.aim||aimOf(x)],["要蒐集的證據",(x.k||[]).join("、")],["適用學校",!x.field&&(x.sl?x.sl.join("、"):x.lv==="u"?"大學":x.lv==="k"?"高中職、國中、國小":"各級學校")],["依據",x.lq?x.src2:x.src2?FIELD.SRC[x.src2]:x.src==="real"?"台灣求職者公開分享的面試題，文字重寫":"依學校工作內容拆解設計"],["最後審查",x.rev||REVIEW.DAY]].map(([a,b])=>b&&h("p",{},h("b",{},a+"："),b)),SC.compsOf(x,SC.jobModel({field:x.field&&x.field!=="*"?x.field:"school",role:"admin"})).map(c=>h("details",{},h("summary",{},SC.COMP[c].n+"的評分標準"),SC.COMP[c].b.map((t,i)=>h("p",{cls:"mute"},`${i+1} 分：${t}。`))))),
    h("h2",{},"熟練度"),chips([["weak","待加強"],["ok","已熟"]],mark[x.id],setM),
    x.id[0]==="m"&&[h("p",{},""),btn("刪除這一題",()=>{if(confirm("確定刪除這一題？刪除後無法復原。")){store.set("mine",store.get("mine",[]).filter(y=>y.id!==x.id));go("bank");}},"btn warn")]];},
  add(){const q=h("textarea",{id:"aq",maxlength:"300",placeholder:"例：你如何處理學生申訴？"}),k=h("textarea",{id:"ak",placeholder:"一行寫一個要點"}),f=h("textarea",{id:"af",placeholder:"一行寫一個追問，可以留空"}),
@@ -388,7 +389,7 @@ function lobbyView(){const b=LB||(LB={spk:0,mic:0,heard:"",msg:""}),row=(k,v)=>h
   const test=async()=>{b.spk=1;redraw();await speak("您好，這裡是面試前的聲音測試。聽得清楚嗎？",persona("warm"));if(view==="lobby"){b.spk=2;redraw();}};
   const listen=()=>{if(!N){b.msg="這個裝置不能語音輸入，請用打字作答";return redraw();}stopSpeak();b.mic=1;b.heard="";b.msg="";redraw();onSpeech=m=>{if(view!=="lobby")return;if(m.type==="speech"){b.heard=m.text;const e=$("lb-h");if(e)e.textContent=m.text;}else if(m.type==="speechErr"){b.mic=0;b.msg=m.text;redraw();}};N.listen();};
   const done=()=>{if(N)N.stopListen();setTimeout(()=>{onSpeech=null;b.mic=b.heard?2:0;if(!b.heard)b.msg="沒有聽到聲音，請再試一次，或用打字作答";if(view==="lobby")redraw();},700);};
-  return [h("h1",{},"面試前確認"),h("div",{cls:"card"},h("h3",{},"應徵資料"),row("應徵職務",job),row("職類",FIELD.name(S.field)),row("單位",[S.target.trim(),S.unit.trim()].filter(Boolean).join(" ")||(S.field==="school"?S.school:"未填寫")),row("履歷",S.profile.trim()?"已匯入，主管會參考":"未提供"),row("預計時間",`約 ${FLOW.mins(S.count)} 分鐘`),btn("修改資料",()=>go("setup"),"btn sub")),
+  return [h("h1",{},"面試前確認"),h("div",{cls:"card"},h("h3",{},"應徵資料"),row("應徵職務",job),row("職類",FIELD.name(S.field)),S.field==="school"&&row("學校類型",S.school),row("單位",[S.target.trim(),S.unit.trim()].filter(Boolean).join(" ")||"未填寫"),row("履歷",S.profile.trim()?"已匯入，主管會參考":"未提供"),row("預計時間",`約 ${FLOW.mins(S.count)} 分鐘`),btn("修改資料",()=>go("setup"),"btn sub")),
    h("div",{cls:"card"},h("h3",{},"設備測試"),h("div",{cls:"dev"},h("div",{},h("b",{},"喇叭"),h("p",{cls:"mute"},b.spk===2?"聽得到就可以了":b.spk?"播放中":"聽一句測試語音")),btn(b.spk===2?"再聽一次":"測試",test,"btn sub")),
     h("div",{cls:"dev"},h("div",{},h("b",{},"麥克風"),h("p",{cls:"mute",id:"lb-h"},b.mic===1?"請說一句話":b.mic===2?"聽到了："+b.heard:b.msg||"說一句話，看文字對不對")),btn(b.mic===1?"說完了":"測試",b.mic===1?done:listen,"btn sub")),
     h("div",{cls:"dev"},h("div",{},h("b",{},"鏡頭（可以不開）"),h("p",{cls:"mute"},"只有您看得到，不錄影、不上傳，也不評分")),btn(CAM.on()?"關閉":"開啟",async()=>{if(CAM.on())CAM.off();else await CAM.start();if(view==="lobby")redraw();},"btn sub")),me),
@@ -423,6 +424,7 @@ function beginInterview(single,std,rev,again){
   if(eng==="all")qs=buildEnglish(allQ(),S.count,S.school,EO).map((x,i)=>({...x,own:members?i%members.length:0}));else if(eng&&(eng!=="few"||Math.random()<.35))qs=mixEnglish(qs,allQ(),S.school,eng==="few"?1:eng==="half"?Math.max(1,Math.floor(qs.length/2)):0,EO);
   if(!fld&&!std&&!single&&!S.cats.length&&eng!=="all")qs=SC.cover(qs,playQ(),model,{role:S.role,years:S.years,k12:S.school!=="大學",shuffle});
   if(!std&&!single&&!S.cats.length&&eng!=="all"&&S.field==="school")qs=FLOW.mix(qs,playQ(),q=>SC.compsOf(q,model),{role:S.role,years:S.years,k12:S.school!=="大學",shuffle});
+  if(!std&&!single&&!S.cats.length&&eng!=="all"&&S.field==="school")qs=LEVEL.fill(qs,S.school,q=>SC.compsOf(q,model),shuffle,topicKw(S.title,S.unit,S.job));   // 這種學校才會問的題目
   if(members&&qs.length!==sizes.reduce((a,b)=>a+b,0))sizes=turnSizes(qs.length,nMem);
   if(members&&(single||eng==="all"))qs=takeTurns(qs,members,askers,sizes);else if(!std&&!single)qs=FLOW.order(qs,members,askers,sizes);
   if(!S.harsh)[ind].concat((members||[]).map(m=>m.ind)).forEach(x=>{if(x)delete x.rude;});   // 當眾給人難堪不是正常的面試，要自己打開才會出現
@@ -564,6 +566,7 @@ async function submit(){const v=IV;if(v.state!=="ready"&&v.state!=="rec")return;
   if(!r&&left<=0&&!v.std)r={follow:false,say:ackOf(a,sp,v.used,{tone:tn})};
   if(!r){const f=left>0?offlineFollow(q,a,sp,v.used,lvOf(v,sp),lead(sp.ld||v.cfg.lead),grip?v.holes:null,{mb,pd:sp.pd||v.cfg.pd,tr:sp.tr||v.cfg.trait,cult:v.cfg.cult,burst:v.fu===0?q.burst:null}):"";r=f?{follow:true,say:f}:{follow:false,say:pick(sp.ack)};if(r.follow)v.used.push(f);}
   if(r.follow){v.fu++;return ask(r.say,r.by||sp);}
+  if(!v.std&&r.say&&!(X&&X.k==="topic"))r.say=BRAIN.noAsk(r.say,v.lang);   // 要換題就不夾問句；有問就一定等他回答
   if(r.by){await interviewer(r.say,r.by);if(IV!==v)return;r.say="";}
   if(v.cfg.mode==="practice"&&v.staged){const a0=FLOW.stageOf(q,v.qi),nj=v.qs.findIndex((x,i)=>i>v.qi&&x.c!=="imp"),b0=nj>0?FLOW.stageOf(v.qs[nj],nj):9;if(b0!==a0&&a0>0&&a0<5&&b0>=0){if(r.say){await interviewer(r.say,r.by||sp);if(IV!==v)return;r.say="";}await stageNote(v,a0);if(IV!==v)return;}}
   v.hint=0;v.ask0=null;v.qi++;v.fu=0;
@@ -698,7 +701,7 @@ function backupView(){const out=h("textarea",{id:"bk",readonly:"",rows:"5",value
 const busy=new Set();
 // 逐題評分。能評能力的題目用評分引擎（score.js），其他題目只給回饋、不進總分。每題評兩次，不同才評第三次，取中間
 const modelOf=r=>r.model||SC.jobModel({field:r.field,role:r.role,title:r.title,job:(r.need||[]).join("、")});
-const catOf=x=>x.field?(x.field==="*"?"各職類共用":FIELD.name(x.field))+"，"+(FIELD.ST[x.st]||(x.st===5?"您的提問":"自我介紹")):CATS[x.c]||"其他";
+const catOf=x=>x.field?(x.field==="*"?"各職類共用":FIELD.name(x.field))+"，"+(FIELD.ST[x.st]||(x.st===5?"您的提問":"自我介紹")):(CATS[x.c]||"其他")+(x.sl?"，"+x.sl.join("、"):x.lv==="u"?"，大學":x.lv==="k"?"，高中以下":"");
 const qText0=T=>{const q=qOf(T[0])||{q:T[0].q,c:"",k:[]};return {...q,q:T[0].q};};
 async function rateAll(id){const r=store.get("log",[]).find(x=>x.id===id);if(!r)return;const by={},out={},M=modelOf(r);r.turns.forEach(t=>{(by[t.qi]=by[t.qi]||[]).push(t);});
   for(const k in by){const T=by[k];if(T[0].rt||T[0].imp)continue;const q=qText0(T),said=mask(T.map(t=>t.a).join("\n")),msg=[{role:"user",content:"逐字稿：\n"+T.map(t=>`面試官：${t.ask}\n應徵者：${t.a}`).join("\n\n")}],cs=SC.compsOf(q,M),L=[];let bad=0;
